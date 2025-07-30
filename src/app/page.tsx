@@ -1,12 +1,14 @@
 import { Search } from 'lucide-react';
-import { posts } from '@/lib/mock-data';
+import { getPosts } from '@/lib/mock-data';
 import { Header } from '@/components/header';
 import { Footer } from '@/components/footer';
 import { PostCard } from '@/components/post-card';
 import { CategoryFilters } from '@/components/category-filters';
 import { Input } from '@/components/ui/input';
 
-export default function Home() {
+export default async function Home() {
+  const posts = await getPosts();
+
   return (
     <>
       <Header />

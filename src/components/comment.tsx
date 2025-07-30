@@ -6,9 +6,11 @@ import { ReactionBar } from './reaction-bar';
 
 interface CommentProps {
   comment: CommentType;
+  postId: string;
 }
 
-export function Comment({ comment }: CommentProps) {
+export function Comment({ comment, postId }: CommentProps) {
+  const commentPath = `posts/${postId}/comments/${comment.id}`;
   return (
     <div className="flex gap-4">
       <Avatar>
@@ -26,14 +28,14 @@ export function Comment({ comment }: CommentProps) {
           <p className="text-sm text-foreground/90">{comment.text}</p>
         </div>
         <div className="flex items-center gap-2 mt-2 px-2">
-          <ReactionBar reactions={comment.reactions} />
+          <ReactionBar reactions={comment.reactions} docPath={commentPath} />
           <Button variant="ghost" size="sm" className="text-xs">Reply</Button>
         </div>
 
         {comment.replies && comment.replies.length > 0 && (
           <div className="mt-4 space-y-4 pl-8 border-l-2 ml-4">
             {comment.replies.map(reply => (
-              <Comment key={reply.id} comment={reply} />
+              <Comment key={reply.id} comment={reply} postId={postId} />
             ))}
           </div>
         )}

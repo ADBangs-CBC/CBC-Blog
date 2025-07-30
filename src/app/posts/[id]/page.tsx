@@ -12,13 +12,14 @@ import { Separator } from '@/components/ui/separator';
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
 import { CommentSection } from '@/components/comment-section';
 
-export default function PostPage({ params }: { params: { id: string } }) {
-  const post = getPost(params.id);
-  const comments = getComments(params.id);
-
+export default async function PostPage({ params }: { params: { id: string } }) {
+  const post = await getPost(params.id);
+  
   if (!post) {
     notFound();
   }
+  
+  const comments = await getComments(params.id);
 
   return (
     <>
@@ -71,12 +72,12 @@ export default function PostPage({ params }: { params: { id: string } }) {
             </div>
 
             <div className="mb-8">
-                <ReactionBar reactions={post.reactions} />
+                <ReactionBar reactions={post.reactions} docPath={`posts/${post.id}`} />
             </div>
 
             <Separator className="my-8" />
 
-            <CommentSection comments={comments} />
+            <CommentSection comments={comments} postId={post.id} />
           </div>
         </article>
       </main>

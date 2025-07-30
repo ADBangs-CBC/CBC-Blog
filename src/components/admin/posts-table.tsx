@@ -3,7 +3,7 @@
 import Link from 'next/link';
 import { format } from 'date-fns';
 import { MoreHorizontal, Pencil, PlusCircle, Trash2 } from 'lucide-react';
-import { posts } from '@/lib/mock-data';
+import type { Post } from '@/lib/types';
 import {
   Table,
   TableBody,
@@ -34,16 +34,27 @@ import {
 import { useToast } from '@/hooks/use-toast';
 import { deletePost } from '@/lib/actions';
 
-export function PostsTable() {
+interface PostsTableProps {
+    posts: Post[];
+}
+
+export function PostsTable({ posts }: PostsTableProps) {
     const { toast } = useToast();
 
     const handleDelete = async (id: string) => {
-        await deletePost(id);
-        toast({
-            title: "Post Deleted",
-            description: "The blog post has been successfully deleted.",
-        });
-        // In a real app, you'd revalidate the path or refetch data
+        const result = await deletePost(id);
+        if (result.success) {
+            toast({
+                title: "Post Deleted",
+                description: "The blog post has been successfully deleted.",
+            });
+        } else {
+            toast({
+                title: "Error",
+                description: result.error,
+                variant: 'destructive',
+            })
+        }
     };
 
   return (
