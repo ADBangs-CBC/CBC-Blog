@@ -20,6 +20,7 @@ export default async function PostPage({ params }: { params: { id: string } }) {
   }
   
   const comments = await getComments(params.id);
+  const imageUrl = post.imageUrl || 'https://placehold.co/1200x600';
 
   return (
     <>
@@ -51,7 +52,7 @@ export default async function PostPage({ params }: { params: { id: string } }) {
 
             <div className="relative h-96 w-full rounded-lg overflow-hidden mb-8 shadow-lg">
               <Image
-                src={post.imageUrl}
+                src={imageUrl}
                 alt={post.title}
                 fill
                 className="object-cover"

@@ -13,6 +13,7 @@ interface PostCardProps {
 
 export function PostCard({ post }: PostCardProps) {
   const totalReactions = Object.values(post.reactions).reduce((acc, count) => acc + count, 0);
+  const imageUrl = post.imageUrl || 'https://placehold.co/600x400';
 
   return (
     <Card className="flex flex-col h-full overflow-hidden transition-transform duration-300 ease-in-out hover:-translate-y-1 hover:shadow-xl">
@@ -20,7 +21,7 @@ export function PostCard({ post }: PostCardProps) {
         <CardHeader className="p-0">
           <div className="relative h-56 w-full">
             <Image
-              src={post.imageUrl}
+              src={imageUrl}
               alt={post.title}
               fill
               className="object-cover"
