@@ -14,7 +14,7 @@ export default function Home() {
         <div className="container mx-auto px-4 sm:px-6 lg:px-8 py-8 md:py-12">
           <div className="text-center mb-12">
             <h1 className="text-4xl md:text-6xl font-headline font-bold tracking-tighter mb-4">
-              CyberPulse Blog
+              CyberBiz Blog
             </h1>
             <p className="text-lg md:text-xl max-w-3xl mx-auto text-muted-foreground">
               Your source for digital transformation, cybersecurity, and community engagement from CyberBiz Clinic Ltd.
