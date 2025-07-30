@@ -1,7 +1,7 @@
 'use client';
 
-import { useFormState, useFormStatus } from 'react-dom';
-import { useEffect, useRef, useState } from 'react';
+import { useFormStatus } from 'react-dom';
+import { useActionState, useEffect, useRef, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
@@ -51,7 +51,7 @@ export function PostForm({ post }: PostFormProps) {
   const [tags, setTags] = useState<string[]>(post?.tags || []);
   const [tagInput, setTagInput] = useState('');
 
-  const [aiState, suggestTagsAction] = useFormState(suggestTags, { tags: [] });
+  const [aiState, suggestTagsAction] = useActionState(suggestTags, { tags: [] });
   const formRef = useRef<HTMLFormElement>(null);
   
   // Need to track the AI form submission status separately
