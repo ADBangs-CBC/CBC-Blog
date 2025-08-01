@@ -51,11 +51,9 @@ export function PostForm({ post }: PostFormProps) {
   const [tags, setTags] = useState<string[]>(post?.tags || []);
   const [tagInput, setTagInput] = useState('');
 
-  const [aiState, suggestTagsAction] = useActionState(suggestTags, { tags: [] });
+  const [aiState, suggestTagsAction, isAiPending] = useActionState(suggestTags, { tags: [] });
   const formRef = useRef<HTMLFormElement>(null);
   
-  const [isAiPending, startAiTransition] = useTransition();
-
   const form = useForm<PostFormValues>({
     resolver: zodResolver(postFormSchema),
     defaultValues: {
@@ -123,11 +121,9 @@ export function PostForm({ post }: PostFormProps) {
   }
 
   const handleSuggestTags = () => {
-    startAiTransition(() => {
-        const formData = new FormData();
-        formData.append('content', form.getValues('content'));
-        suggestTagsAction(formData);
-    });
+    const formData = new FormData();
+    formData.append('content', form.getValues('content'));
+    suggestTagsAction(formData);
   };
 
   return (
