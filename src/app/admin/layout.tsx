@@ -23,18 +23,24 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
   const pathname = usePathname();
   const router = useRouter();
   const [isAuthenticated, setIsAuthenticated] = useState(false);
+  const [isCheckingAuth, setIsCheckingAuth] = useState(true);
 
   useEffect(() => {
-    const authStatus = localStorage.getItem('authenticated');
-    if (authStatus !== 'true') {
-      router.push('/admin/login');
-    } else {
-      setIsAuthenticated(true);
+    // This check should only run in the browser
+    if (typeof window !== 'undefined') {
+      const authStatus = localStorage.getItem('authenticated');
+      if (authStatus !== 'true' && pathname !== '/admin/login') {
+        router.push('/admin/login');
+      } else {
+        setIsAuthenticated(authStatus === 'true');
+      }
+      setIsCheckingAuth(false);
     }
-  }, [router]);
+  }, [pathname, router]);
 
   const handleLogout = () => {
     localStorage.removeItem('authenticated');
+    setIsAuthenticated(false);
     router.push('/admin/login');
   };
 
@@ -47,15 +53,22 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
 
   const pageTitle = menuItems.find(item => item.href === pathname || (item.href !== '/admin' && pathname.startsWith(item.href)))?.label || 'Admin';
 
-  if (!isAuthenticated) {
-    return null; // Or a loading spinner
-  }
-  
-  // Don't render layout for login page
+  // If on the login page, just render children without the layout
   if (pathname === '/admin/login') {
     return <>{children}</>;
   }
 
+  // While checking auth, show a loading state or nothing
+  if (isCheckingAuth) {
+    return null; // Or a loading spinner
+  }
+
+  // If not authenticated and not on the login page, the useEffect will redirect.
+  // We can return null here to avoid a flash of unauthenticated content.
+  if (!isAuthenticated) {
+    return null;
+  }
+  
   return (
     <SidebarProvider>
       <Sidebar>
