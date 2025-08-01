@@ -2,7 +2,6 @@
 
 import { z } from 'zod';
 import { revalidatePath } from 'next/cache';
-import { redirect } from 'next/navigation';
 import { collection, addDoc, doc, updateDoc, deleteDoc, runTransaction } from 'firebase/firestore';
 import { db } from './firebase';
 
@@ -40,8 +39,8 @@ const postSchema = z.object({
     title: z.string().min(1, "Title is required"),
     content: z.string().min(1, "Content is required"),
     category: z.string().min(1, "Category is required"),
-    tags: z.string(), // Comma separated
-    imageUrl: z.string().url().optional().or(z.literal('')),
+    tags: z.string().optional(), // Comma separated, now optional
+    imageUrl: z.string().url().optional(),
 });
 
 
@@ -52,7 +51,7 @@ export async function createPost(formData: FormData) {
     if (!validatedFields.success) {
         return {
             success: false,
-            error: validatedFields.error.flatten().fieldErrors,
+            error: JSON.stringify(validatedFields.error.flatten().fieldErrors),
         };
     }
 
@@ -60,7 +59,7 @@ export async function createPost(formData: FormData) {
         const { tags, ...postData } = validatedFields.data;
         await addDoc(collection(db, "posts"), {
             ...postData,
-            tags: tags.split(',').map(t => t.trim()).filter(Boolean),
+            tags: tags ? tags.split(',').map(t => t.trim()).filter(Boolean) : [],
             author: { // Replace with actual user data when auth is added
                 name: 'Admin User',
                 avatarUrl: 'https://placehold.co/100x100/E9EEF2/333?text=AU'
@@ -86,17 +85,22 @@ export async function updatePost(id: string, formData: FormData) {
     if (!validatedFields.success) {
         return {
             success: false,
-            error: validatedFields.error.flatten().fieldErrors,
+            error: JSON.stringify(validatedFields.error.flatten().fieldErrors),
         };
     }
     
     try {
         const postRef = doc(db, 'posts', id);
         const { tags, ...postData } = validatedFields.data;
-        await updateDoc(postRef, {
-            ...postData,
-            tags: tags.split(',').map(t => t.trim()).filter(Boolean),
-        });
+        
+        const dataToUpdate: Record<string, any> = { ...postData };
+        if (tags) {
+          dataToUpdate.tags = tags.split(',').map(t => t.trim()).filter(Boolean);
+        } else {
+          dataToUpdate.tags = [];
+        }
+
+        await updateDoc(postRef, dataToUpdate);
     } catch (error) {
         console.error("Error updating post:", error);
         return { success: false, error: "Failed to update post." };
@@ -113,7 +117,7 @@ export async function deletePost(id: string) {
         await deleteDoc(doc(db, "posts", id));
     } catch (error) {
         console.error("Error deleting post:", error);
-        return { error: "Failed to delete post." };
+        return { success: false, error: "Failed to delete post." };
     }
     
     revalidatePath('/admin/posts');
@@ -133,25 +137,37 @@ export async function addComment(formData: FormData) {
     });
 
     if (!validatedFields.success) {
-        return { error: "Invalid comment data." };
+        return { success: false, error: "Invalid comment data." };
     }
 
     try {
         const { postId, text } = validatedFields.data;
-        await addDoc(collection(db, `posts/${postId}/comments`), {
-            text,
-            author: { // Replace with actual user data when auth is added
-                name: 'Guest User',
-                avatarUrl: 'https://placehold.co/100x100/72b8f2/ffffff?text=G'
-            },
-            createdAt: new Date().toISOString(),
-            reactions: {},
+        const postRef = doc(db, 'posts', postId);
+
+        await runTransaction(db, async (transaction) => {
+            const postDoc = await transaction.get(postRef);
+            if (!postDoc.exists()) {
+                throw "Post does not exist!";
+            }
+
+            const newCommentsCount = (postDoc.data().commentsCount || 0) + 1;
+            transaction.update(postRef, { commentsCount: newCommentsCount });
+
+            const commentsCol = collection(db, `posts/${postId}/comments`);
+            transaction.set(doc(commentsCol), {
+                 text,
+                author: { // Replace with actual user data when auth is added
+                    name: 'Guest User',
+                    avatarUrl: 'https://placehold.co/100x100/72b8f2/ffffff?text=G'
+                },
+                createdAt: new Date().toISOString(),
+                reactions: {},
+            });
         });
 
-        // In a real app, you might want to increment a commentsCount on the post document
     } catch (error) {
         console.error("Error adding comment:", error);
-        return { error: "Failed to add comment." };
+        return { success: false, error: "Failed to add comment." };
     }
 
     revalidatePath(`/posts/${validatedFields.data.postId}`);
@@ -170,7 +186,7 @@ export async function toggleReaction(formData: FormData) {
     });
 
     if (!validatedFields.success) {
-        return { error: "Invalid reaction data." };
+        return { success: false, error: "Invalid reaction data." };
     }
     
     const { emoji, docPath } = validatedFields.data;
@@ -184,11 +200,9 @@ export async function toggleReaction(formData: FormData) {
             }
 
             const currentReactions = docSnapshot.data().reactions || {};
-            const currentCount = currentReactions[emoji] || 0;
-
-            // In a real app, you'd check if a user has already reacted.
-            // For this version, we'll just increment. A decrement logic would be needed for a toggle.
-            const newCount = currentCount + 1;
+            // For this demo, we assume a user can react multiple times.
+            // In a real app, you'd track users who have reacted to prevent this.
+            const newCount = (currentReactions[emoji] || 0) + 1;
 
             transaction.update(docRef, {
                 [`reactions.${emoji}`]: newCount,
@@ -196,7 +210,7 @@ export async function toggleReaction(formData: FormData) {
         });
     } catch(e) {
         console.error("Failed to update reaction", e);
-        return { error: "Failed to update reaction" };
+        return { success: false, error: "Failed to update reaction" };
     }
 
     revalidatePath(`/posts/${docPath.split('/')[1]}`);

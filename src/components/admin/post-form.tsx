@@ -1,6 +1,6 @@
 'use client';
 
-import { useTransition, useActionState, useEffect, useRef, useState } from 'react';
+import { useTransition, useActionState, useEffect, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
@@ -99,7 +99,10 @@ export function PostForm({ post }: PostFormProps) {
     setIsSubmitting(true);
     const formData = new FormData();
     Object.entries(data).forEach(([key, value]) => {
-      if (value) formData.append(key, value);
+      // Zod transforms empty optional strings to "", so we check for that
+      if (value !== undefined && value !== null && value !== '') {
+        formData.append(key, value as string);
+      }
     });
     formData.append('tags', tags.join(','));
 
@@ -112,15 +115,16 @@ export function PostForm({ post }: PostFormProps) {
           description: `Your post "${data.title}" has been saved.`,
         });
         router.push('/admin/posts');
-        router.refresh();
+        router.refresh(); // reloads the page with new data
       } else {
           toast({
               title: 'Error',
-              description: 'Something went wrong. Please try again.',
+              description: result.error as string || 'Something went wrong. Please try again.',
               variant: 'destructive',
           });
       }
     } catch (error) {
+        console.error("Form submission error:", error);
         toast({
             title: 'Error',
             description: 'An unexpected error occurred.',
