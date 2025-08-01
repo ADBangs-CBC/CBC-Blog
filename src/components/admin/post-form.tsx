@@ -51,7 +51,8 @@ export function PostForm({ post }: PostFormProps) {
   const [tags, setTags] = useState<string[]>(post?.tags || []);
   const [tagInput, setTagInput] = useState('');
 
-  const [aiState, suggestTagsAction, isAiPending] = useActionState(suggestTags, { tags: [] });
+  const [isPending, startTransition] = useTransition();
+  const [aiState, suggestTagsAction] = useActionState(suggestTags, { tags: [] });
   const formRef = useRef<HTMLFormElement>(null);
   
   const form = useForm<PostFormValues>({
@@ -121,9 +122,11 @@ export function PostForm({ post }: PostFormProps) {
   }
 
   const handleSuggestTags = () => {
-    const formData = new FormData();
-    formData.append('content', form.getValues('content'));
-    suggestTagsAction(formData);
+    startTransition(() => {
+        const formData = new FormData();
+        formData.append('content', form.getValues('content'));
+        suggestTagsAction(formData);
+    });
   };
 
   return (
@@ -166,9 +169,9 @@ export function PostForm({ post }: PostFormProps) {
                     variant="outline"
                     size="sm"
                     onClick={handleSuggestTags}
-                    disabled={isAiPending}
+                    disabled={isPending}
                 >
-                    {isAiPending ? (
+                    {isPending ? (
                         <Loader2 className="mr-2 h-4 w-4 animate-spin" />
                     ) : (
                         <Sparkles className="mr-2 h-4 w-4" />
