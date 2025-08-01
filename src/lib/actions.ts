@@ -40,7 +40,7 @@ const postSchema = z.object({
     content: z.string().min(1, "Content is required"),
     category: z.string().min(1, "Category is required"),
     tags: z.string().optional(), // Comma separated, now optional
-    imageUrl: z.string().url().optional(),
+    imageUrl: z.string().url().optional().or(z.literal('')),
 });
 
 
@@ -57,7 +57,7 @@ export async function createPost(formData: FormData) {
 
     try {
         const { tags, ...postData } = validatedFields.data;
-        await addDoc(collection(db, "posts"), {
+        const newPost: any = {
             ...postData,
             tags: tags ? tags.split(',').map(t => t.trim()).filter(Boolean) : [],
             author: { // Replace with actual user data when auth is added
@@ -67,7 +67,15 @@ export async function createPost(formData: FormData) {
             createdAt: new Date().toISOString(),
             reactions: {},
             commentsCount: 0,
-        });
+        };
+
+        // Ensure imageUrl is not undefined
+        if (!newPost.imageUrl) {
+            newPost.imageUrl = '';
+        }
+
+        await addDoc(collection(db, "posts"), newPost);
+
     } catch (error) {
         console.error("Error creating post:", error);
         return { success: false, error: "Failed to create post." };
