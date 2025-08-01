@@ -3,7 +3,7 @@
 import { z } from 'zod';
 import { revalidatePath } from 'next/cache';
 import { redirect } from 'next/navigation';
-import { collection, addDoc, doc, updateDoc, deleteDoc } from 'firebase/firestore';
+import { collection, addDoc, doc, updateDoc, deleteDoc, runTransaction } from 'firebase/firestore';
 import { db } from './firebase';
 
 // Simulate AI processing time
@@ -172,30 +172,32 @@ export async function toggleReaction(formData: FormData) {
     if (!validatedFields.success) {
         return { error: "Invalid reaction data." };
     }
-
-    // In a real app, you would also track which user reacted.
-    // For now, we just increment/decrement the count.
-    // This is a simplified example and not robust for tracking unique user reactions.
     
     const { emoji, docPath } = validatedFields.data;
     const docRef = doc(db, docPath);
 
     try {
-        // In a transaction, you'd read the doc, update the count, and write it back.
-        // For simplicity, we are doing a non-transactional update.
-        // This is not safe for concurrent writes.
-        const fieldToUpdate = `reactions.${emoji}`;
-        
-        // This is a placeholder for how one might increment. 
-        // Firestore's FieldValue.increment(1) is the correct way to do this.
-        // Due to limitations here, we'll just log it.
-        console.log(`Toggling reaction for ${docPath}. Emoji: ${emoji}`);
-        // await updateDoc(docRef, { [fieldToUpdate]: increment(1) }); // This would be the real implementation
+        await runTransaction(db, async (transaction) => {
+            const docSnapshot = await transaction.get(docRef);
+            if (!docSnapshot.exists()) {
+                throw "Document does not exist!";
+            }
+
+            const currentReactions = docSnapshot.data().reactions || {};
+            const currentCount = currentReactions[emoji] || 0;
+
+            // In a real app, you'd check if a user has already reacted.
+            // For this version, we'll just increment. A decrement logic would be needed for a toggle.
+            const newCount = currentCount + 1;
+
+            transaction.update(docRef, {
+                [`reactions.${emoji}`]: newCount,
+            });
+        });
     } catch(e) {
         console.error("Failed to update reaction", e);
         return { error: "Failed to update reaction" };
     }
-
 
     revalidatePath(`/posts/${docPath.split('/')[1]}`);
     return { success: true };
