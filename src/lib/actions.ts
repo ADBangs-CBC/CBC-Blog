@@ -51,6 +51,7 @@ export async function createPost(formData: FormData) {
 
     if (!validatedFields.success) {
         return {
+            success: false,
             error: validatedFields.error.flatten().fieldErrors,
         };
     }
@@ -70,12 +71,12 @@ export async function createPost(formData: FormData) {
         });
     } catch (error) {
         console.error("Error creating post:", error);
-        return { error: "Failed to create post." };
+        return { success: false, error: "Failed to create post." };
     }
 
     revalidatePath('/admin/posts');
     revalidatePath('/');
-    redirect('/admin/posts');
+    return { success: true };
 }
 
 export async function updatePost(id: string, formData: FormData) {
@@ -84,6 +85,7 @@ export async function updatePost(id: string, formData: FormData) {
 
     if (!validatedFields.success) {
         return {
+            success: false,
             error: validatedFields.error.flatten().fieldErrors,
         };
     }
@@ -97,13 +99,13 @@ export async function updatePost(id: string, formData: FormData) {
         });
     } catch (error) {
         console.error("Error updating post:", error);
-        return { error: "Failed to update post." };
+        return { success: false, error: "Failed to update post." };
     }
     
     revalidatePath(`/admin/posts/edit/${id}`);
     revalidatePath(`/posts/${id}`);
     revalidatePath('/admin/posts');
-    redirect('/admin/posts');
+    return { success: true };
 }
 
 export async function deletePost(id: string) {

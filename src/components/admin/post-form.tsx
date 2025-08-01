@@ -30,7 +30,6 @@ import {
   FormMessage,
 } from '@/components/ui/form';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
-import { useFormStatus } from 'react-dom';
 
 const postFormSchema = z.object({
   title: z.string().min(5, 'Title must be at least 5 characters.'),
@@ -50,10 +49,10 @@ export function PostForm({ post }: PostFormProps) {
   const { toast } = useToast();
   const [tags, setTags] = useState<string[]>(post?.tags || []);
   const [tagInput, setTagInput] = useState('');
+  const [isSubmitting, setIsSubmitting] = useState(false);
 
-  const [isPending, startTransition] = useTransition();
+  const [isAiPending, startAiTransition] = useTransition();
   const [aiState, suggestTagsAction] = useActionState(suggestTags, { tags: [] });
-  const formRef = useRef<HTMLFormElement>(null);
   
   const form = useForm<PostFormValues>({
     resolver: zodResolver(postFormSchema),
@@ -97,32 +96,43 @@ export function PostForm({ post }: PostFormProps) {
   };
   
   async function onSubmit(data: PostFormValues) {
+    setIsSubmitting(true);
     const formData = new FormData();
     Object.entries(data).forEach(([key, value]) => {
       if (value) formData.append(key, value);
     });
     formData.append('tags', tags.join(','));
 
-    const result = post ? await updatePost(post.id, formData) : await createPost(formData);
-    
-    if (result?.success) {
-      toast({
-        title: post ? 'Post Updated!' : 'Post Created!',
-        description: `Your post "${data.title}" has been saved.`,
-      });
-      router.push('/admin/posts');
-      router.refresh();
-    } else {
+    try {
+      const result = post ? await updatePost(post.id, formData) : await createPost(formData);
+      
+      if (result?.success) {
+        toast({
+          title: post ? 'Post Updated!' : 'Post Created!',
+          description: `Your post "${data.title}" has been saved.`,
+        });
+        router.push('/admin/posts');
+        router.refresh();
+      } else {
+          toast({
+              title: 'Error',
+              description: 'Something went wrong. Please try again.',
+              variant: 'destructive',
+          });
+      }
+    } catch (error) {
         toast({
             title: 'Error',
-            description: 'Something went wrong. Please try again.',
+            description: 'An unexpected error occurred.',
             variant: 'destructive',
         });
+    } finally {
+        setIsSubmitting(false);
     }
   }
 
   const handleSuggestTags = () => {
-    startTransition(() => {
+    startAiTransition(() => {
         const formData = new FormData();
         formData.append('content', form.getValues('content'));
         suggestTagsAction(formData);
@@ -136,7 +146,7 @@ export function PostForm({ post }: PostFormProps) {
       </CardHeader>
       <CardContent>
         <Form {...form}>
-          <form ref={formRef} onSubmit={form.handleSubmit(onSubmit)} className="space-y-8">
+          <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-8">
             <FormField
               control={form.control}
               name="title"
@@ -169,9 +179,9 @@ export function PostForm({ post }: PostFormProps) {
                     variant="outline"
                     size="sm"
                     onClick={handleSuggestTags}
-                    disabled={isPending}
+                    disabled={isAiPending}
                 >
-                    {isPending ? (
+                    {isAiPending ? (
                         <Loader2 className="mr-2 h-4 w-4 animate-spin" />
                     ) : (
                         <Sparkles className="mr-2 h-4 w-4" />
@@ -245,21 +255,14 @@ export function PostForm({ post }: PostFormProps) {
                 <Button type="button" variant="outline" onClick={() => router.push('/admin/posts')}>
                     Cancel
                 </Button>
-                <SubmitButton />
+                <Button type="submit" disabled={isSubmitting}>
+                    {isSubmitting && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
+                    {isSubmitting ? 'Saving...' : 'Save Post'}
+                </Button>
             </div>
           </form>
         </Form>
       </CardContent>
     </Card>
   );
-}
-
-function SubmitButton() {
-    const { pending } = useFormStatus();
-    return (
-        <Button type="submit" disabled={pending}>
-            {pending && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
-            {pending ? 'Saving...' : 'Save Post'}
-        </Button>
-    )
 }
