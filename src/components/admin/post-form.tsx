@@ -1,7 +1,6 @@
 'use client';
 
-import { useFormStatus } from 'react-dom';
-import { useActionState, useEffect, useRef, useState } from 'react';
+import { useTransition, useActionState, useEffect, useRef, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
@@ -31,6 +30,7 @@ import {
   FormMessage,
 } from '@/components/ui/form';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
+import { useFormStatus } from 'react-dom';
 
 const postFormSchema = z.object({
   title: z.string().min(5, 'Title must be at least 5 characters.'),
@@ -54,8 +54,7 @@ export function PostForm({ post }: PostFormProps) {
   const [aiState, suggestTagsAction] = useActionState(suggestTags, { tags: [] });
   const formRef = useRef<HTMLFormElement>(null);
   
-  // Need to track the AI form submission status separately
-  const [isAiSubmitting, setIsAiSubmitting] = useState(false);
+  const [isAiPending, startAiTransition] = useTransition();
 
   const form = useForm<PostFormValues>({
     resolver: zodResolver(postFormSchema),
@@ -70,15 +69,18 @@ export function PostForm({ post }: PostFormProps) {
   useEffect(() => {
     if (aiState.tags && aiState.tags.length > 0) {
       setTags(prev => [...new Set([...prev, ...aiState.tags])]);
-      setIsAiSubmitting(false);
     }
   }, [aiState.tags]);
   
   useEffect(() => {
     if (aiState.error) {
-        setIsAiSubmitting(false);
+       toast({
+        title: 'AI Suggestion Error',
+        description: 'Could not generate tags. Please try again.',
+        variant: 'destructive',
+      });
     }
-  }, [aiState.error]);
+  }, [aiState.error, toast]);
 
   const handleTagKeyDown = (e: React.KeyboardEvent<HTMLInputElement>) => {
     if (e.key === 'Enter' || e.key === ',') {
@@ -110,6 +112,7 @@ export function PostForm({ post }: PostFormProps) {
         description: `Your post "${data.title}" has been saved.`,
       });
       router.push('/admin/posts');
+      router.refresh();
     } else {
         toast({
             title: 'Error',
@@ -118,6 +121,14 @@ export function PostForm({ post }: PostFormProps) {
         });
     }
   }
+
+  const handleSuggestTags = () => {
+    startAiTransition(() => {
+        const formData = new FormData();
+        formData.append('content', form.getValues('content'));
+        suggestTagsAction(formData);
+    });
+  };
 
   return (
     <Card>
@@ -158,15 +169,10 @@ export function PostForm({ post }: PostFormProps) {
                     type="button" 
                     variant="outline"
                     size="sm"
-                    onClick={() => {
-                        setIsAiSubmitting(true);
-                        const formData = new FormData();
-                        formData.append('content', form.getValues('content'));
-                        suggestTagsAction(formData);
-                    }}
-                    disabled={isAiSubmitting}
+                    onClick={handleSuggestTags}
+                    disabled={isAiPending}
                 >
-                    {isAiSubmitting ? (
+                    {isAiPending ? (
                         <Loader2 className="mr-2 h-4 w-4 animate-spin" />
                     ) : (
                         <Sparkles className="mr-2 h-4 w-4" />
