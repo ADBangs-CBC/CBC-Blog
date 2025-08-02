@@ -4,12 +4,14 @@
 import { useState, useEffect } from 'react';
 import { getPosts } from '@/lib/mock-data';
 import type { Post, Category } from '@/lib/types';
+import { Search } from 'lucide-react';
 
 import { Header } from '@/components/header';
 import { Footer } from '@/components/footer';
 import { PostCard } from '@/components/post-card';
 import { CategoryFilters } from '@/components/category-filters';
 import { Skeleton } from '@/components/ui/skeleton';
+import { Input } from '@/components/ui/input';
 
 export default function Home() {
   const [activeCategory, setActiveCategory] = useState<Category | 'All'>('All');
@@ -51,6 +53,18 @@ export default function Home() {
             <p className="text-lg md:text-xl max-w-3xl mx-auto text-muted-foreground">
               Your source for digital transformation, cybersecurity, and community engagement from CyberBiz Clinic Ltd.
             </p>
+          </div>
+
+          <div className="md:hidden mb-8">
+            <div className="relative w-full">
+                <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-5 w-5 text-muted-foreground" />
+                <Input 
+                    placeholder="Search posts..." 
+                    className="pl-10 w-full"
+                    value={searchQuery}
+                    onChange={(e) => setSearchQuery(e.target.value)}
+                />
+            </div>
           </div>
 
           <div className="sticky top-[65px] bg-background/80 backdrop-blur-lg z-30 py-4 mb-8 -mx-4 px-4 sm:-mx-6 sm:px-6 lg:-mx-8 lg:px-8 border-b">
