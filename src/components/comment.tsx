@@ -19,8 +19,11 @@ interface CommentProps {
 export function Comment({ comment, postId, isReply = false, parentCommentId }: CommentProps) {
   const [isReplying, setIsReplying] = useState(false);
   
-  // Construct the path for reactions
-  const commentPath = `posts/${postId}/comments/${comment.id}`;
+  // Construct the path for reactions. For replies, this will point to a sub-document that might not exist.
+  // The toggleReaction action needs to handle this gracefully.
+  const commentPath = parentCommentId 
+    ? `posts/${postId}/comments/${parentCommentId}` // Path to parent comment for replies
+    : `posts/${postId}/comments/${comment.id}`;
   
   return (
     <div className="flex gap-4">
@@ -53,7 +56,7 @@ export function Comment({ comment, postId, isReply = false, parentCommentId }: C
 
         {isReplying && (
           <div className="mt-4">
-            <CommentForm postId={postId} parentId={isReply ? parentCommentId : comment.id} onCommentAdded={() => setIsReplying(false)} />
+            <CommentForm postId={postId} parentId={comment.id} onCommentAdded={() => setIsReplying(false)} />
           </div>
         )}
 

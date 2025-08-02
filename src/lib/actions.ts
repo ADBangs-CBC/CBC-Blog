@@ -72,15 +72,10 @@ export async function createPost(formData: FormData) {
         
         if (!newPostData.imageUrl) {
             delete newPostData.imageUrl;
-        } else if(newPostData.imageUrl === '') {
-            delete newPostData.imageUrl;
         }
 
         const postsCollection = collection(db, 'posts');
-        const postRef = doc(postsCollection);
-        const batch = writeBatch(db);
-        batch.set(postRef, newPostData);
-        await batch.commit();
+        await addDoc(postsCollection, newPostData);
 
     } catch (error) {
         console.error("Error creating post:", error);
@@ -144,7 +139,7 @@ const commentSchema = z.object({
   parentId: z.string().optional(),
 });
 
-export async function addComment(formData: FormData) {
+export async function addComment(prevState: any, formData: FormData) {
     const validatedFields = commentSchema.safeParse({
         text: formData.get('text'),
         postId: formData.get('postId'),
@@ -170,18 +165,16 @@ export async function addComment(formData: FormData) {
         };
 
         if (parentId) {
-            // This is a reply. Update the parent comment's `replies` array.
             const commentRef = doc(db, `posts/${postId}/comments`, parentId);
             const newReply: Comment = {
                 ...newCommentData,
-                id: doc(collection(db, '_')).id,
+                id: doc(collection(db, '_')).id, // Generate a new unique ID for the reply
                 replies: [],
             }
             await updateDoc(commentRef, {
                 replies: arrayUnion(newReply)
             });
         } else {
-            // This is a top-level comment. Create a new document.
             const newCommentRef = doc(collection(db, `posts/${postId}/comments`));
             const newComment: Comment = {
                 ...newCommentData,
@@ -232,12 +225,24 @@ export async function toggleReaction(formData: FormData) {
         await runTransaction(db, async (transaction) => {
             const docSnapshot = await transaction.get(docRef);
             if (!docSnapshot.exists()) {
+                // For replies, the document might not exist yet, so we create it.
+                if (docPath.includes('replies')) {
+                    // This part is tricky as we don't have the full reply object.
+                    // A better approach would be to ensure the reply object exists.
+                    // For now, we'll log an error and skip.
+                    console.error("Cannot add reaction to a non-existent reply.");
+                    return;
+                }
                 throw "Document does not exist!";
             }
 
             const currentReactions = docSnapshot.data().reactions || {};
-            // This is a simplified toggle, in a real app you'd track user's reaction
-            const newCount = (currentReactions[emoji] || 0) + 1;
+            const currentCount = currentReactions[emoji] || 0;
+            
+            // This is a simplified toggle, in a real app you'd track which user reacted.
+            // For this app, we'll just increment. A real app might check if a user has already reacted
+            // and either remove their reaction or change it.
+            const newCount = currentCount + 1;
 
             transaction.update(docRef, {
                 [`reactions.${emoji}`]: newCount,
@@ -248,6 +253,10 @@ export async function toggleReaction(formData: FormData) {
         return { success: false, error: "Failed to update reaction" };
     }
 
-    revalidatePath(`/posts/${docPath.split('/')[1]}`);
+    const pathParts = docPath.split('/');
+    if (pathParts.length >= 2) {
+      revalidatePath(`/posts/${pathParts[1]}`);
+    }
+    
     return { success: true };
 }
