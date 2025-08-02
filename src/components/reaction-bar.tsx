@@ -38,7 +38,7 @@ export function ReactionBar({ reactions, docPath, isReply = false, replyId, comm
   };
 
   return (
-    <div className="flex items-center gap-2 flex-wrap">
+    <div className="flex items-center gap-2">
       {Object.entries(EMOJI_MAP).map(([emoji, label]) => {
         const count = reactions[emoji] || 0;
         return (

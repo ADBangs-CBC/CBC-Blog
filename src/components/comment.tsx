@@ -23,7 +23,7 @@ export function Comment({ comment, postId, isReply = false, parentCommentId }: C
     : `posts/${postId}/comments/${comment.id}`;
   
   return (
-    <div className="flex gap-4">
+    <div className="flex gap-2">
       <Avatar>
         <AvatarImage src={comment.author.avatarUrl} alt={comment.author.name} />
         <AvatarFallback>{comment.author.name.substring(0, 2)}</AvatarFallback>

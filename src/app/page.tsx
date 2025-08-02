@@ -1,3 +1,4 @@
+
 'use client';
 
 import { useState, useEffect } from 'react';
@@ -16,6 +17,7 @@ export default function Home() {
   const [activeCategory, setActiveCategory] = useState<Category | 'All'>('All');
   const [searchQuery, setSearchQuery] = useState('');
   const [posts, setPosts] = useState<Post[]>([]);
+  const [filteredPosts, setFilteredPosts] = useState<Post[]>([]);
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {
@@ -23,17 +25,21 @@ export default function Home() {
       setLoading(true);
       const allPosts = await getPosts();
       setPosts(allPosts);
+      setFilteredPosts(allPosts);
       setLoading(false);
     };
     fetchPosts();
   }, []);
-  
-  const filteredPosts = posts.filter(post => {
-    const categoryMatch = activeCategory === 'All' || post.category === activeCategory;
-    const searchMatch = post.title.toLowerCase().includes(searchQuery.toLowerCase()) ||
-                        post.tags.some(tag => tag.toLowerCase().includes(searchQuery.toLowerCase()));
-    return categoryMatch && searchMatch;
-  });
+
+  useEffect(() => {
+    const results = posts.filter(post => {
+      const categoryMatch = activeCategory === 'All' || post.category === activeCategory;
+      const searchMatch = post.title.toLowerCase().includes(searchQuery.toLowerCase()) ||
+                          post.tags.some(tag => tag.toLowerCase().includes(searchQuery.toLowerCase()));
+      return categoryMatch && searchMatch;
+    });
+    setFilteredPosts(results);
+  }, [searchQuery, activeCategory, posts]);
 
   return (
     <>
@@ -41,8 +47,8 @@ export default function Home() {
       <main className="flex-1">
         <div className="container mx-auto px-4 sm:px-6 lg:px-8 py-8 md:py-12">
           <div className="text-center mb-12">
-            <h1 className="text-4xl md:text-6xl font-headline font-bold tracking-tighter mb-4">
-              CyberBiz Blog
+            <h1 className="lg:text-6xl md:text-4xl text-2xl font-headline font-bold tracking-tighter mb-4">
+              CyberBiz Clinic's Blog
             </h1>
             <p className="text-lg md:text-xl max-w-3xl mx-auto text-muted-foreground">
               Your source for digital transformation, cybersecurity, and community engagement from CyberBiz Clinic Ltd.
