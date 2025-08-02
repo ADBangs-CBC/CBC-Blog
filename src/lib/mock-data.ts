@@ -82,7 +82,7 @@ const samplePosts: Omit<Post, 'id'>[] = [
   },
 ];
 
-const sampleComments: Record<string, Omit<Comment, 'id'>[]> = {
+const sampleComments: Record<string, Omit<Comment, 'id' | 'replies'>[]> = {
     'The Rise of AI in Cybersecurity: A Double-Edged Sword': [
         {
             author: { name: 'John Smith', avatarUrl: 'https://placehold.co/100x100/72b8f2/ffffff?text=JS' },
@@ -131,7 +131,12 @@ async function seedDatabase() {
             const commentsCol = collection(postRef, 'comments');
             for (const commentData of commentsForPost) {
                 const commentRef = doc(commentsCol);
-                batch.set(commentRef, commentData);
+                const newComment: Comment = {
+                    ...commentData,
+                    id: commentRef.id,
+                    replies: []
+                }
+                batch.set(commentRef, newComment);
             }
         }
     }
