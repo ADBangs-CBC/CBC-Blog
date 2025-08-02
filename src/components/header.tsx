@@ -1,3 +1,4 @@
+
 'use client';
 
 import Link from 'next/link';
@@ -13,7 +14,6 @@ export function Header() {
       <div className="container mx-auto px-4 sm:px-6 lg:px-8 flex items-center justify-between h-16">
         <Link href="/" className="flex items-center gap-2">
           <Shield className="h-8 w-8 text-primary" />
-          <img src="null" alt="" />
           <h1 className="text-2xl font-headline font-bold text-foreground">
             CyberBiz Blog
           </h1>
