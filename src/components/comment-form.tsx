@@ -1,3 +1,4 @@
+
 'use client';
 
 import { useRef } from 'react';
@@ -11,9 +12,11 @@ import { Textarea } from '@/components/ui/textarea';
 
 interface CommentFormProps {
     postId: string;
+    parentId?: string;
+    onCommentAdded?: () => void;
 }
 
-export function CommentForm({ postId }: CommentFormProps) {
+export function CommentForm({ postId, parentId, onCommentAdded }: CommentFormProps) {
   const formRef = useRef<HTMLFormElement>(null);
   const { toast } = useToast();
 
@@ -21,6 +24,9 @@ export function CommentForm({ postId }: CommentFormProps) {
     const result = await addComment(formData);
     if (result?.success) {
       formRef.current?.reset();
+      if (onCommentAdded) {
+        onCommentAdded();
+      }
       toast({
         title: 'Comment posted!',
       });
@@ -41,6 +47,7 @@ export function CommentForm({ postId }: CommentFormProps) {
       </Avatar>
       <form ref={formRef} action={handleAction} className="flex-1 space-y-4">
         <input type="hidden" name="postId" value={postId} />
+        {parentId && <input type="hidden" name="parentId" value={parentId} />}
         <Textarea
           name="text"
           placeholder="Add a comment..."

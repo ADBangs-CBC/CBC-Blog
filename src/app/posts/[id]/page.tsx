@@ -77,8 +77,10 @@ export default async function PostPage({ params }: { params: { id: string } }) {
             </div>
 
             <Separator className="my-8" />
-
-            <CommentSection comments={comments} postId={post.id} />
+            
+            <div id="comments">
+              <CommentSection comments={comments} postId={post.id} />
+            </div>
           </div>
         </article>
       </main>

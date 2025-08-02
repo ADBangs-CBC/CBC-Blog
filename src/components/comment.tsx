@@ -1,8 +1,13 @@
+
+'use client';
+
+import { useState } from 'react';
 import { formatDistanceToNow } from 'date-fns';
 import type { Comment as CommentType } from '@/lib/types';
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
 import { Button } from '@/components/ui/button';
 import { ReactionBar } from './reaction-bar';
+import { CommentForm } from './comment-form';
 
 interface CommentProps {
   comment: CommentType;
@@ -10,7 +15,9 @@ interface CommentProps {
 }
 
 export function Comment({ comment, postId }: CommentProps) {
+  const [isReplying, setIsReplying] = useState(false);
   const commentPath = `posts/${postId}/comments/${comment.id}`;
+
   return (
     <div className="flex gap-4">
       <Avatar>
@@ -29,8 +36,16 @@ export function Comment({ comment, postId }: CommentProps) {
         </div>
         <div className="flex items-center gap-2 mt-2 px-2">
           <ReactionBar reactions={comment.reactions} docPath={commentPath} />
-          <Button variant="ghost" size="sm" className="text-xs" disabled>Reply</Button>
+          <Button variant="ghost" size="sm" className="text-xs" onClick={() => setIsReplying(!isReplying)}>
+            {isReplying ? 'Cancel' : 'Reply'}
+          </Button>
         </div>
+
+        {isReplying && (
+          <div className="mt-4">
+            <CommentForm postId={postId} parentId={comment.id} onCommentAdded={() => setIsReplying(false)} />
+          </div>
+        )}
 
         {comment.replies && comment.replies.length > 0 && (
           <div className="mt-4 space-y-4 pl-8 border-l-2 ml-4">

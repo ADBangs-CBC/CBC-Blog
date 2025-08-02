@@ -2,7 +2,7 @@
 
 import { z } from 'zod';
 import { revalidatePath } from 'next/cache';
-import { collection, addDoc, doc, updateDoc, deleteDoc, runTransaction } from 'firebase/firestore';
+import { collection, addDoc, doc, updateDoc, deleteDoc, runTransaction, getDoc } from 'firebase/firestore';
 import { db } from './firebase';
 
 // Simulate AI processing time
@@ -57,10 +57,10 @@ export async function createPost(formData: FormData) {
 
     try {
         const { tags, ...postData } = validatedFields.data;
-        const newPost: any = {
+        const newPostData: any = {
             ...postData,
             tags: tags ? tags.split(',').map(t => t.trim()).filter(Boolean) : [],
-            author: { // Replace with actual user data when auth is added
+            author: {
                 name: 'Admin User',
                 avatarUrl: 'https://placehold.co/100x100/E9EEF2/333?text=AU'
             },
@@ -68,12 +68,12 @@ export async function createPost(formData: FormData) {
             reactions: {},
             commentsCount: 0,
         };
-
-        if (!newPost.imageUrl) {
-            newPost.imageUrl = '';
+        
+        if (!newPostData.imageUrl) {
+            delete newPostData.imageUrl;
         }
 
-        await addDoc(collection(db, "posts"), newPost);
+        await addDoc(collection(db, "posts"), newPostData);
 
     } catch (error) {
         console.error("Error creating post:", error);
@@ -134,12 +134,14 @@ export async function deletePost(id: string) {
 const commentSchema = z.object({
   text: z.string().min(1, "Comment cannot be empty."),
   postId: z.string(),
+  parentId: z.string().optional(),
 });
 
 export async function addComment(formData: FormData) {
     const validatedFields = commentSchema.safeParse({
         text: formData.get('text'),
         postId: formData.get('postId'),
+        parentId: formData.get('parentId'),
     });
 
     if (!validatedFields.success) {
@@ -147,29 +149,47 @@ export async function addComment(formData: FormData) {
     }
 
     try {
-        const { postId, text } = validatedFields.data;
+        const { postId, parentId, text } = validatedFields.data;
         const postRef = doc(db, 'posts', postId);
-        const commentsCol = collection(db, `posts/${postId}/comments`);
+        
+        const newComment = {
+            text,
+            author: { // Replace with actual user data when auth is added
+                name: 'Guest User',
+                avatarUrl: 'https://placehold.co/100x100/72b8f2/ffffff?text=G'
+            },
+            createdAt: new Date().toISOString(),
+            reactions: {},
+            replies: [], // Replies will be stored nested
+        };
 
+        if (parentId) {
+            // This is a reply to another comment
+            const commentRef = doc(db, `posts/${postId}/comments`, parentId);
+            await runTransaction(db, async (transaction) => {
+                const commentDoc = await transaction.get(commentRef);
+                if (!commentDoc.exists()) {
+                    throw "Parent comment does not exist!";
+                }
+                const replies = commentDoc.data().replies || [];
+                // Firestore doesn't support adding to array from server, so we read, modify, and write back.
+                // For a real app, storing replies in a sub-collection might be better for scale.
+                transaction.update(commentRef, { replies: [...replies, newComment] });
+            });
+        } else {
+            // This is a top-level comment
+            const commentsCol = collection(db, `posts/${postId}/comments`);
+            await addDoc(commentsCol, newComment);
+        }
+
+        // Update comment count on the post
         await runTransaction(db, async (transaction) => {
             const postDoc = await transaction.get(postRef);
             if (!postDoc.exists()) {
                 throw "Post does not exist!";
             }
-
             const newCommentsCount = (postDoc.data().commentsCount || 0) + 1;
             transaction.update(postRef, { commentsCount: newCommentsCount });
-
-            
-            transaction.set(doc(commentsCol), {
-                 text,
-                author: { // Replace with actual user data when auth is added
-                    name: 'Guest User',
-                    avatarUrl: 'https://placehold.co/100x100/72b8f2/ffffff?text=G'
-                },
-                createdAt: new Date().toISOString(),
-                reactions: {},
-            });
         });
 
     } catch (error) {

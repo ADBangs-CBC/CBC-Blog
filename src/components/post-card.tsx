@@ -6,6 +6,8 @@ import { Card, CardContent, CardFooter, CardHeader, CardTitle } from '@/componen
 import { Badge } from '@/components/ui/badge';
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
 import { format } from 'date-fns';
+import { ReactionBar } from './reaction-bar';
+import { Button } from './ui/button';
 
 interface PostCardProps {
   post: Post;
@@ -48,15 +50,14 @@ export function PostCard({ post }: PostCardProps) {
         </div>
       </CardContent>
       <CardFooter className="p-6 pt-0 flex justify-between text-sm text-muted-foreground">
-        <div className="flex items-center gap-4">
-          <div className="flex items-center gap-1.5">
-            <ThumbsUp className="h-4 w-4" />
-            <span>{totalReactions}</span>
-          </div>
-          <div className="flex items-center gap-1.5">
-            <MessageSquare className="h-4 w-4" />
-            <span>{post.commentsCount}</span>
-          </div>
+        <div className="flex items-center gap-2">
+            <ReactionBar reactions={post.reactions} docPath={`posts/${post.id}`} />
+            <Button variant="ghost" size="sm" asChild>
+                <Link href={`/posts/${post.id}#comments`}>
+                    <MessageSquare className="mr-2 h-4 w-4" />
+                    <span>{post.commentsCount}</span>
+                </Link>
+            </Button>
         </div>
         <div className="flex flex-wrap gap-2 max-w-[50%] justify-end">
             {post.tags.slice(0, 2).map(tag => (
