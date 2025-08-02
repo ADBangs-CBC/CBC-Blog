@@ -12,19 +12,15 @@ import { CommentForm } from './comment-form';
 interface CommentProps {
   comment: CommentType;
   postId: string;
+  isReply?: boolean;
+  parentCommentId?: string;
 }
 
-export function Comment({ comment, postId }: CommentProps) {
+export function Comment({ comment, postId, isReply = false, parentCommentId }: CommentProps) {
   const [isReplying, setIsReplying] = useState(false);
   
-  // Construct the path for a top-level comment
-  let commentPath = `posts/${postId}/comments/${comment.id}`;
-  
-  // This component is now recursive, so we need a way to build the path for replies.
-  // However, since replies are nested within the parent comment document,
-  // we can only directly build a path to the top-level comment.
-  // For simplicity, we'll assume reactions on replies update the parent doc, which is a limitation.
-  // A better schema would be a subcollection for replies.
+  // Construct the path for reactions
+  const commentPath = `posts/${postId}/comments/${comment.id}`;
   
   return (
     <div className="flex gap-4">
@@ -43,7 +39,13 @@ export function Comment({ comment, postId }: CommentProps) {
           <p className="text-sm text-foreground/90">{comment.text}</p>
         </div>
         <div className="flex items-center gap-2 mt-2 px-2">
-          <ReactionBar reactions={comment.reactions} docPath={commentPath} />
+          <ReactionBar 
+            reactions={comment.reactions} 
+            docPath={commentPath}
+            isReply={isReply}
+            replyId={comment.id}
+            commentId={parentCommentId}
+           />
           <Button variant="ghost" size="sm" className="text-xs" onClick={() => setIsReplying(!isReplying)}>
             {isReplying ? 'Cancel' : 'Reply'}
           </Button>
@@ -51,16 +53,14 @@ export function Comment({ comment, postId }: CommentProps) {
 
         {isReplying && (
           <div className="mt-4">
-            <CommentForm postId={postId} parentId={comment.id} onCommentAdded={() => setIsReplying(false)} />
+            <CommentForm postId={postId} parentId={isReply ? parentCommentId : comment.id} onCommentAdded={() => setIsReplying(false)} />
           </div>
         )}
 
         {comment.replies && comment.replies.length > 0 && (
           <div className="mt-4 space-y-4 pl-8 border-l-2 ml-4">
             {comment.replies.map(reply => (
-              // Note: Liking a reply will currently like the parent comment due to docPath limitations.
-              // This is a simplification for the demo.
-              <Comment key={reply.id} comment={reply} postId={postId} />
+              <Comment key={reply.id} comment={reply} postId={postId} isReply={true} parentCommentId={comment.id} />
             ))}
           </div>
         )}

@@ -2,8 +2,9 @@
 
 import { z } from 'zod';
 import { revalidatePath } from 'next/cache';
-import { collection, addDoc, doc, updateDoc, deleteDoc, runTransaction, getDoc, arrayUnion, getDocs } from 'firebase/firestore';
+import { collection, addDoc, doc, updateDoc, deleteDoc, runTransaction, getDoc, arrayUnion, setDoc, getDocs, query, where } from 'firebase/firestore';
 import { db } from './firebase';
+import type { Comment } from './types';
 
 // Simulate AI processing time
 const sleep = (ms: number) => new Promise(resolve => setTimeout(resolve, ms));
@@ -70,6 +71,8 @@ export async function createPost(formData: FormData) {
         };
         
         if (!newPostData.imageUrl) {
+            delete newPostData.imageUrl;
+        } else if(newPostData.imageUrl === '') {
             delete newPostData.imageUrl;
         }
 
@@ -152,29 +155,28 @@ export async function addComment(formData: FormData) {
         const { postId, parentId, text } = validatedFields.data;
         const postRef = doc(db, 'posts', postId);
         
-        const newComment = {
-            id: doc(collection(db, '_')).id, // Generate a unique ID for the comment
+        const newComment: Comment = {
+            id: doc(collection(db, '_')).id,
             text,
-            author: { // Replace with actual user data when auth is added
+            author: {
                 name: 'Guest User',
                 avatarUrl: 'https://placehold.co/100x100/72b8f2/ffffff?text=G'
             },
             createdAt: new Date().toISOString(),
             reactions: {},
-            replies: [], // Replies will be stored nested
+            replies: [],
         };
 
         if (parentId) {
-            // This is a reply to another comment
+            // This is a reply. Update the parent comment's `replies` array.
             const commentRef = doc(db, `posts/${postId}/comments`, parentId);
-             await updateDoc(commentRef, {
+            await updateDoc(commentRef, {
                 replies: arrayUnion(newComment)
             });
         } else {
-            // This is a top-level comment
-            const commentsCol = collection(db, `posts/${postId}/comments`);
-            const newCommentRef = doc(commentsCol, newComment.id);
-            await addDoc(commentsCol, newComment);
+            // This is a top-level comment. Create a new document.
+            const newCommentRef = doc(collection(db, `posts/${postId}/comments`), newComment.id);
+            await setDoc(newCommentRef, newComment);
         }
 
         // Update comment count on the post
@@ -199,43 +201,77 @@ export async function addComment(formData: FormData) {
 const reactionSchema = z.object({
     emoji: z.string(),
     docPath: z.string(), // e.g., "posts/postId" or "posts/postId/comments/commentId"
+    isReply: z.boolean(),
+    replyId: z.string().optional(),
+    commentId: z.string().optional(),
 });
 
 export async function toggleReaction(formData: FormData) {
-    const validatedFields = reactionSchema.safeParse({
+    const rawData = {
         emoji: formData.get('emoji'),
         docPath: formData.get('docPath'),
-    });
+        isReply: formData.get('isReply') === 'true',
+        replyId: formData.get('replyId'),
+        commentId: formData.get('commentId')
+    };
+    const validatedFields = reactionSchema.safeParse(rawData);
+
 
     if (!validatedFields.success) {
+        console.error("Invalid reaction data:", validatedFields.error.flatten());
         return { success: false, error: "Invalid reaction data." };
     }
     
-    const { emoji, docPath } = validatedFields.data;
-    const docRef = doc(db, docPath);
-
+    const { emoji, docPath, isReply, replyId, commentId } = validatedFields.data;
+    
     try {
-        await runTransaction(db, async (transaction) => {
-            const docSnapshot = await transaction.get(docRef);
-            if (!docSnapshot.exists()) {
-                throw "Document does not exist!";
+        if (isReply) {
+             if (!replyId || !commentId) {
+                return { success: false, error: "Missing reply or comment ID for reply reaction." };
             }
+            const commentRef = doc(db, `posts/${docPath.split('/')[1]}/comments`, commentId);
+            await runTransaction(db, async (transaction) => {
+                const commentSnap = await transaction.get(commentRef);
+                if (!commentSnap.exists()) throw `Comment ${commentId} not found!`;
+                
+                const commentData = commentSnap.data() as Comment;
+                const replies = commentData.replies || [];
+                const replyIndex = replies.findIndex(r => r.id === replyId);
 
-            const currentReactions = docSnapshot.data().reactions || {};
-            // For this demo, we assume a user can react multiple times.
-            // In a real app, you'd track users who have reacted to prevent this.
-            const newCount = (currentReactions[emoji] || 0) + 1;
+                if (replyIndex === -1) throw `Reply ${replyId} not found!`;
 
-            transaction.update(docRef, {
-                [`reactions.${emoji}`]: newCount,
+                const reply = replies[replyIndex];
+                const currentReactions = reply.reactions || {};
+                const newCount = (currentReactions[emoji] || 0) + 1;
+                
+                // Update the reaction count for the specific reply
+                replies[replyIndex].reactions[emoji] = newCount;
+                
+                // Update the entire replies array in the document
+                transaction.update(commentRef, { replies });
             });
-        });
+        } else {
+             const docRef = doc(db, docPath);
+             await runTransaction(db, async (transaction) => {
+                const docSnapshot = await transaction.get(docRef);
+                if (!docSnapshot.exists()) {
+                    throw "Document does not exist!";
+                }
+
+                const currentReactions = docSnapshot.data().reactions || {};
+                const newCount = (currentReactions[emoji] || 0) + 1;
+
+                transaction.update(docRef, {
+                    [`reactions.${emoji}`]: newCount,
+                });
+            });
+        }
+
     } catch(e) {
         console.error("Failed to update reaction", e);
         return { success: false, error: "Failed to update reaction" };
     }
 
-    // Revalidate the entire post page to update all reaction counts
     revalidatePath(`/posts/${docPath.split('/')[1]}`);
     return { success: true };
 }
