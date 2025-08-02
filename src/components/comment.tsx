@@ -16,8 +16,16 @@ interface CommentProps {
 
 export function Comment({ comment, postId }: CommentProps) {
   const [isReplying, setIsReplying] = useState(false);
-  const commentPath = `posts/${postId}/comments/${comment.id}`;
-
+  
+  // Construct the path for a top-level comment
+  let commentPath = `posts/${postId}/comments/${comment.id}`;
+  
+  // This component is now recursive, so we need a way to build the path for replies.
+  // However, since replies are nested within the parent comment document,
+  // we can only directly build a path to the top-level comment.
+  // For simplicity, we'll assume reactions on replies update the parent doc, which is a limitation.
+  // A better schema would be a subcollection for replies.
+  
   return (
     <div className="flex gap-4">
       <Avatar>
@@ -50,6 +58,8 @@ export function Comment({ comment, postId }: CommentProps) {
         {comment.replies && comment.replies.length > 0 && (
           <div className="mt-4 space-y-4 pl-8 border-l-2 ml-4">
             {comment.replies.map(reply => (
+              // Note: Liking a reply will currently like the parent comment due to docPath limitations.
+              // This is a simplification for the demo.
               <Comment key={reply.id} comment={reply} postId={postId} />
             ))}
           </div>

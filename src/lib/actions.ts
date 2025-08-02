@@ -2,7 +2,7 @@
 
 import { z } from 'zod';
 import { revalidatePath } from 'next/cache';
-import { collection, addDoc, doc, updateDoc, deleteDoc, runTransaction, getDoc } from 'firebase/firestore';
+import { collection, addDoc, doc, updateDoc, deleteDoc, runTransaction, getDoc, arrayUnion, getDocs } from 'firebase/firestore';
 import { db } from './firebase';
 
 // Simulate AI processing time
@@ -153,6 +153,7 @@ export async function addComment(formData: FormData) {
         const postRef = doc(db, 'posts', postId);
         
         const newComment = {
+            id: doc(collection(db, '_')).id, // Generate a unique ID for the comment
             text,
             author: { // Replace with actual user data when auth is added
                 name: 'Guest User',
@@ -166,19 +167,13 @@ export async function addComment(formData: FormData) {
         if (parentId) {
             // This is a reply to another comment
             const commentRef = doc(db, `posts/${postId}/comments`, parentId);
-            await runTransaction(db, async (transaction) => {
-                const commentDoc = await transaction.get(commentRef);
-                if (!commentDoc.exists()) {
-                    throw "Parent comment does not exist!";
-                }
-                const replies = commentDoc.data().replies || [];
-                // Firestore doesn't support adding to array from server, so we read, modify, and write back.
-                // For a real app, storing replies in a sub-collection might be better for scale.
-                transaction.update(commentRef, { replies: [...replies, newComment] });
+             await updateDoc(commentRef, {
+                replies: arrayUnion(newComment)
             });
         } else {
             // This is a top-level comment
             const commentsCol = collection(db, `posts/${postId}/comments`);
+            const newCommentRef = doc(commentsCol, newComment.id);
             await addDoc(commentsCol, newComment);
         }
 
