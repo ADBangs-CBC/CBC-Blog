@@ -220,6 +220,7 @@ export async function toggleReaction(formData: FormData) {
         return { success: false, error: "Failed to update reaction" };
     }
 
+    // Revalidate the entire post page to update all reaction counts
     revalidatePath(`/posts/${docPath.split('/')[1]}`);
     return { success: true };
 }
