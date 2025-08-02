@@ -69,7 +69,6 @@ export async function createPost(formData: FormData) {
             commentsCount: 0,
         };
 
-        // Ensure imageUrl is not undefined
         if (!newPost.imageUrl) {
             newPost.imageUrl = '';
         }
@@ -102,11 +101,10 @@ export async function updatePost(id: string, formData: FormData) {
         const { tags, ...postData } = validatedFields.data;
         
         const dataToUpdate: Record<string, any> = { ...postData };
-        if (tags) {
-          dataToUpdate.tags = tags.split(',').map(t => t.trim()).filter(Boolean);
-        } else {
-          dataToUpdate.tags = [];
+        if (tags !== undefined) {
+          dataToUpdate.tags = tags ? tags.split(',').map(t => t.trim()).filter(Boolean) : [];
         }
+
 
         await updateDoc(postRef, dataToUpdate);
     } catch (error) {
@@ -151,6 +149,7 @@ export async function addComment(formData: FormData) {
     try {
         const { postId, text } = validatedFields.data;
         const postRef = doc(db, 'posts', postId);
+        const commentsCol = collection(db, `posts/${postId}/comments`);
 
         await runTransaction(db, async (transaction) => {
             const postDoc = await transaction.get(postRef);
@@ -161,7 +160,7 @@ export async function addComment(formData: FormData) {
             const newCommentsCount = (postDoc.data().commentsCount || 0) + 1;
             transaction.update(postRef, { commentsCount: newCommentsCount });
 
-            const commentsCol = collection(db, `posts/${postId}/comments`);
+            
             transaction.set(doc(commentsCol), {
                  text,
                 author: { // Replace with actual user data when auth is added
