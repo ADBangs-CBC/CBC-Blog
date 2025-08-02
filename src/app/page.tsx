@@ -1,13 +1,39 @@
+'use client';
+
+import { useState, useEffect } from 'react';
 import { Search } from 'lucide-react';
 import { getPosts } from '@/lib/mock-data';
+import type { Post, Category } from '@/lib/types';
+
 import { Header } from '@/components/header';
 import { Footer } from '@/components/footer';
 import { PostCard } from '@/components/post-card';
 import { CategoryFilters } from '@/components/category-filters';
 import { Input } from '@/components/ui/input';
+import { Skeleton } from '@/components/ui/skeleton';
 
-export default async function Home() {
-  const posts = await getPosts();
+export default function Home() {
+  const [activeCategory, setActiveCategory] = useState<Category | 'All'>('All');
+  const [searchQuery, setSearchQuery] = useState('');
+  const [posts, setPosts] = useState<Post[]>([]);
+  const [loading, setLoading] = useState(true);
+
+  useEffect(() => {
+    const fetchPosts = async () => {
+      setLoading(true);
+      const allPosts = await getPosts();
+      setPosts(allPosts);
+      setLoading(false);
+    };
+    fetchPosts();
+  }, []);
+  
+  const filteredPosts = posts.filter(post => {
+    const categoryMatch = activeCategory === 'All' || post.category === activeCategory;
+    const searchMatch = post.title.toLowerCase().includes(searchQuery.toLowerCase()) ||
+                        post.tags.some(tag => tag.toLowerCase().includes(searchQuery.toLowerCase()));
+    return categoryMatch && searchMatch;
+  });
 
   return (
     <>
@@ -28,20 +54,43 @@ export default async function Home() {
                 <div className="flex flex-col md:flex-row gap-4">
                     <div className="relative flex-grow">
                         <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-5 w-5 text-muted-foreground" />
-                        <Input placeholder="Search posts..." className="pl-10 w-full" />
+                        <Input 
+                          placeholder="Search posts..." 
+                          className="pl-10 w-full"
+                          value={searchQuery}
+                          onChange={(e) => setSearchQuery(e.target.value)}
+                        />
                     </div>
                     <div className="flex-shrink-0 md:max-w-[70%] lg:max-w-full">
-                        <CategoryFilters />
+                        <CategoryFilters 
+                          activeCategory={activeCategory}
+                          setActiveCategory={setActiveCategory}
+                        />
                     </div>
                 </div>
             </div>
           </div>
-
-          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-8">
-            {posts.map((post) => (
-              <PostCard key={post.id} post={post} />
-            ))}
-          </div>
+          
+          {loading ? (
+             <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-8">
+              {Array.from({ length: 6 }).map((_, i) => (
+                <div key={i} className="flex flex-col space-y-3">
+                  <Skeleton className="h-[224px] w-full rounded-xl" />
+                  <div className="space-y-2">
+                    <Skeleton className="h-4 w-[150px]" />
+                    <Skeleton className="h-6 w-full" />
+                    <Skeleton className="h-4 w-[200px]" />
+                  </div>
+                </div>
+              ))}
+            </div>
+          ) : (
+            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-8">
+              {filteredPosts.map((post: Post) => (
+                <PostCard key={post.id} post={post} />
+              ))}
+            </div>
+          )}
         </div>
       </main>
       <Footer />

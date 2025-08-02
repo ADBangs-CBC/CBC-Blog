@@ -29,7 +29,7 @@ export function Comment({ comment, postId }: CommentProps) {
         </div>
         <div className="flex items-center gap-2 mt-2 px-2">
           <ReactionBar reactions={comment.reactions} docPath={commentPath} />
-          <Button variant="ghost" size="sm" className="text-xs">Reply</Button>
+          <Button variant="ghost" size="sm" className="text-xs" disabled>Reply</Button>
         </div>
 
         {comment.replies && comment.replies.length > 0 && (
