@@ -2,7 +2,6 @@
 'use client';
 
 import { useState, useEffect } from 'react';
-import { Search } from 'lucide-react';
 import { getPosts } from '@/lib/mock-data';
 import type { Post, Category } from '@/lib/types';
 
@@ -10,7 +9,6 @@ import { Header } from '@/components/header';
 import { Footer } from '@/components/footer';
 import { PostCard } from '@/components/post-card';
 import { CategoryFilters } from '@/components/category-filters';
-import { Input } from '@/components/ui/input';
 import { Skeleton } from '@/components/ui/skeleton';
 
 export default function Home() {
@@ -43,7 +41,7 @@ export default function Home() {
 
   return (
     <>
-      <Header />
+      <Header page="home" searchQuery={searchQuery} setSearchQuery={setSearchQuery} />
       <main className="flex-1">
         <div className="container mx-auto px-4 sm:px-6 lg:px-8 py-8 md:py-12">
           <div className="text-center mb-12">
@@ -57,16 +55,7 @@ export default function Home() {
 
           <div className="sticky top-[65px] bg-background/80 backdrop-blur-lg z-30 py-4 mb-8 -mx-4 px-4 sm:-mx-6 sm:px-6 lg:-mx-8 lg:px-8 border-b">
               <div className="container mx-auto px-4 sm:px-6 lg:px-8">
-                <div className="flex flex-col md:flex-row gap-4">
-                    <div className="relative flex-grow">
-                        <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-5 w-5 text-muted-foreground" />
-                        <Input 
-                          placeholder="Search posts..." 
-                          className="pl-10 w-full"
-                          value={searchQuery}
-                          onChange={(e) => setSearchQuery(e.target.value)}
-                        />
-                    </div>
+                <div className="flex flex-col md:flex-row gap-4 justify-center">
                     <div className="flex-shrink-0 md:max-w-[70%] lg:max-w-full">
                         <CategoryFilters 
                           activeCategory={activeCategory}
