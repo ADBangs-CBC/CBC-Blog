@@ -1,4 +1,3 @@
-
 'use client';
 
 import { useState } from 'react';
@@ -19,10 +18,8 @@ interface CommentProps {
 export function Comment({ comment, postId, isReply = false, parentCommentId }: CommentProps) {
   const [isReplying, setIsReplying] = useState(false);
   
-  // Construct the path for reactions. For replies, this will point to a sub-document that might not exist.
-  // The toggleReaction action needs to handle this gracefully.
   const commentPath = parentCommentId 
-    ? `posts/${postId}/comments/${parentCommentId}` // Path to parent comment for replies
+    ? `posts/${postId}/comments/${parentCommentId}/replies/${comment.id}`
     : `posts/${postId}/comments/${comment.id}`;
   
   return (
