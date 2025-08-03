@@ -39,7 +39,7 @@ const COLORS = ['#0088FE', '#00C49F', '#FFBB28', '#FF8042', '#8884d8', '#ff4d4d'
 export function AnalyticsCharts({ monthlyData, categoryData, topCommentedPosts, topReactedPosts }: AnalyticsChartsProps) {
   return (
     <div className="space-y-8">
-      <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-2 gap-6">
+      <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
         <Card>
           <CardHeader>
             <CardTitle className="flex items-center gap-2"><BarChart className="h-5 w-5" /> Posts per Month</CardTitle>
@@ -106,17 +106,17 @@ export function AnalyticsCharts({ monthlyData, categoryData, topCommentedPosts, 
           <CardContent>
             <ul className="space-y-4">
               {topCommentedPosts.map(post => (
-                <li key={post.id} className="flex items-center justify-between">
-                   <div className="flex items-center gap-3">
-                        <Newspaper className="h-8 w-8 text-muted-foreground/50" />
+                <li key={post.id} className="flex items-center justify-between gap-4">
+                   <div className="flex items-center gap-3 overflow-hidden">
+                        <Newspaper className="h-8 w-8 flex-shrink-0 text-muted-foreground/50" />
                         <div className="overflow-hidden">
-                            <Link href={`/posts/${post.id}`} className="font-medium hover:underline truncate" prefetch={false}>
+                            <Link href={`/posts/${post.id}`} className="font-medium hover:underline truncate block" prefetch={false}>
                                 {post.title}
                             </Link>
-                            <p className="text-xs text-muted-foreground">{post.author.name}</p>
+                            <p className="text-xs text-muted-foreground truncate">{post.author.name}</p>
                         </div>
                    </div>
-                  <span className="font-bold text-lg ml-2">{post.commentsCount}</span>
+                  <span className="font-bold text-lg ml-2 flex-shrink-0">{post.commentsCount}</span>
                 </li>
               ))}
             </ul>
@@ -129,17 +129,17 @@ export function AnalyticsCharts({ monthlyData, categoryData, topCommentedPosts, 
           <CardContent>
              <ul className="space-y-4">
               {topReactedPosts.map(post => (
-                <li key={post.id} className="flex items-center justify-between">
-                   <div className="flex items-center gap-3">
-                        <Newspaper className="h-8 w-8 text-muted-foreground/50" />
+                <li key={post.id} className="flex items-center justify-between gap-4">
+                   <div className="flex items-center gap-3 overflow-hidden">
+                        <Newspaper className="h-8 w-8 flex-shrink-0 text-muted-foreground/50" />
                         <div className="overflow-hidden">
-                            <Link href={`/posts/${post.id}`} className="font-medium hover:underline truncate" prefetch={false}>
+                            <Link href={`/posts/${post.id}`} className="font-medium hover:underline truncate block" prefetch={false}>
                                 {post.title}
                             </Link>
-                            <p className="text-xs text-muted-foreground">{post.author.name}</p>
+                            <p className="text-xs text-muted-foreground truncate">{post.author.name}</p>
                         </div>
                    </div>
-                  <span className="font-bold text-lg ml-2">{Object.values(post.reactions || {}).reduce((sum, count) => sum + count, 0)}</span>
+                  <span className="font-bold text-lg ml-2 flex-shrink-0">{Object.values(post.reactions || {}).reduce((sum, count) => sum + count, 0)}</span>
                 </li>
               ))}
             </ul>
