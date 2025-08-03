@@ -23,6 +23,7 @@ import {
   YAxis,
   Tooltip,
   Cell,
+  ResponsiveContainer,
 } from 'recharts';
 
 interface AnalyticsChartsProps {
@@ -38,13 +39,14 @@ const COLORS = ['#0088FE', '#00C49F', '#FFBB28', '#FF8042', '#8884d8', '#ff4d4d'
 export function AnalyticsCharts({ monthlyData, categoryData, topCommentedPosts, topReactedPosts }: AnalyticsChartsProps) {
   return (
     <div className="space-y-8">
-      <div className="grid gap-6 md:grid-cols-2 lg:grid-cols-2">
+      <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-2 gap-6">
         <Card>
           <CardHeader>
             <CardTitle className="flex items-center gap-2"><BarChart className="h-5 w-5" /> Posts per Month</CardTitle>
           </CardHeader>
           <CardContent>
             <ChartContainer config={{}} className="h-64">
+              <ResponsiveContainer width="100%" height="100%">
                 <RechartsBarChart data={monthlyData} margin={{ top: 5, right: 20, left: -10, bottom: 5 }}>
                     <XAxis dataKey="month" stroke="hsl(var(--muted-foreground))" fontSize={12} tickLine={false} axisLine={false} />
                     <YAxis stroke="hsl(var(--muted-foreground))" fontSize={12} tickLine={false} axisLine={false} allowDecimals={false} />
@@ -56,6 +58,7 @@ export function AnalyticsCharts({ monthlyData, categoryData, topCommentedPosts, 
                     />
                     <Bar dataKey="posts" fill="hsl(var(--primary))" radius={[4, 4, 0, 0]} />
                 </RechartsBarChart>
+              </ResponsiveContainer>
             </ChartContainer>
           </CardContent>
         </Card>
@@ -65,6 +68,7 @@ export function AnalyticsCharts({ monthlyData, categoryData, topCommentedPosts, 
           </CardHeader>
           <CardContent>
              <ChartContainer config={{}} className="h-64">
+              <ResponsiveContainer width="100%" height="100%">
                 <RechartsPieChart>
                     <Tooltip 
                         contentStyle={{
@@ -88,12 +92,13 @@ export function AnalyticsCharts({ monthlyData, categoryData, topCommentedPosts, 
                         ))}
                     </Pie>
                 </RechartsPieChart>
+              </ResponsiveContainer>
             </ChartContainer>
           </CardContent>
         </Card>
       </div>
 
-       <div className="grid gap-6 md:grid-cols-2">
+       <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
         <Card>
           <CardHeader>
             <CardTitle className="flex items-center gap-2"><MessageSquare className="h-5 w-5" /> Top Posts by Comments</CardTitle>
@@ -104,14 +109,14 @@ export function AnalyticsCharts({ monthlyData, categoryData, topCommentedPosts, 
                 <li key={post.id} className="flex items-center justify-between">
                    <div className="flex items-center gap-3">
                         <Newspaper className="h-8 w-8 text-muted-foreground/50" />
-                        <div>
-                            <Link href={`/posts/${post.id}`} className="font-medium hover:underline" prefetch={false}>
+                        <div className="overflow-hidden">
+                            <Link href={`/posts/${post.id}`} className="font-medium hover:underline truncate" prefetch={false}>
                                 {post.title}
                             </Link>
                             <p className="text-xs text-muted-foreground">{post.author.name}</p>
                         </div>
                    </div>
-                  <span className="font-bold text-lg">{post.commentsCount}</span>
+                  <span className="font-bold text-lg ml-2">{post.commentsCount}</span>
                 </li>
               ))}
             </ul>
@@ -127,14 +132,14 @@ export function AnalyticsCharts({ monthlyData, categoryData, topCommentedPosts, 
                 <li key={post.id} className="flex items-center justify-between">
                    <div className="flex items-center gap-3">
                         <Newspaper className="h-8 w-8 text-muted-foreground/50" />
-                        <div>
-                            <Link href={`/posts/${post.id}`} className="font-medium hover:underline" prefetch={false}>
+                        <div className="overflow-hidden">
+                            <Link href={`/posts/${post.id}`} className="font-medium hover:underline truncate" prefetch={false}>
                                 {post.title}
                             </Link>
                             <p className="text-xs text-muted-foreground">{post.author.name}</p>
                         </div>
                    </div>
-                  <span className="font-bold text-lg">{Object.values(post.reactions || {}).reduce((sum, count) => sum + count, 0)}</span>
+                  <span className="font-bold text-lg ml-2">{Object.values(post.reactions || {}).reduce((sum, count) => sum + count, 0)}</span>
                 </li>
               ))}
             </ul>
