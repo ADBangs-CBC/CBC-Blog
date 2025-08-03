@@ -1,3 +1,4 @@
+
 'use client';
 
 import { useTransition, useActionState, useEffect, useState } from 'react';
@@ -5,7 +6,7 @@ import { useRouter } from 'next/navigation';
 import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { z } from 'zod';
-import { Sparkles, Loader2, X } from 'lucide-react';
+import { Sparkles, Loader2, X, Upload } from 'lucide-react';
 
 import { suggestTags, createPost, updatePost } from '@/lib/actions';
 import { CATEGORIES, type Post } from '@/lib/types';
@@ -24,6 +25,7 @@ import {
 import {
   Form,
   FormControl,
+  FormDescription,
   FormField,
   FormItem,
   FormLabel,
@@ -33,10 +35,17 @@ import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 
 const postFormSchema = z.object({
   title: z.string().min(5, 'Title must be at least 5 characters.'),
+  authorName: z.string().min(2, "Author's name must be at least 2 characters."),
   content: z.string().min(50, 'Content must be at least 50 characters.'),
   category: z.string({ required_error: 'Please select a category.' }),
   imageUrl: z.string().url('Please enter a valid URL.').optional().or(z.literal('')),
+  imageFile: z.instanceof(File).optional(),
+})
+.refine(data => data.imageUrl || data.imageFile, {
+    message: 'Please provide an image URL or upload a file.',
+    path: ['imageUrl'],
 });
+
 
 type PostFormValues = z.infer<typeof postFormSchema>;
 
@@ -50,6 +59,8 @@ export function PostForm({ post }: PostFormProps) {
   const [tags, setTags] = useState<string[]>(post?.tags || []);
   const [tagInput, setTagInput] = useState('');
   const [isSubmitting, setIsSubmitting] = useState(false);
+  const [preview, setPreview] = useState<string | null>(post?.imageUrl || null);
+
 
   const [isAiPending, startAiTransition] = useTransition();
   const [aiState, suggestTagsAction] = useActionState(suggestTags, { tags: [] });
@@ -58,6 +69,7 @@ export function PostForm({ post }: PostFormProps) {
     resolver: zodResolver(postFormSchema),
     defaultValues: {
       title: post?.title || '',
+      authorName: post?.author.name || 'Admin',
       content: post?.content || '',
       category: post?.category || '',
       imageUrl: post?.imageUrl || '',
@@ -79,6 +91,31 @@ export function PostForm({ post }: PostFormProps) {
       });
     }
   }, [aiState.error, toast]);
+  
+  const handleFileChange = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (file) {
+      form.setValue('imageFile', file);
+      form.setValue('imageUrl', '');
+      const reader = new FileReader();
+      reader.onloadend = () => {
+        setPreview(reader.result as string);
+      };
+      reader.readAsDataURL(file);
+    }
+  };
+
+  const handleUrlChange = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const url = e.target.value;
+    form.setValue('imageUrl', url);
+    if(url && form.getValues('imageFile')) {
+        form.setValue('imageFile', undefined);
+        setPreview(url);
+    } else if (url) {
+        setPreview(url);
+    }
+  };
+
 
   const handleTagKeyDown = (e: React.KeyboardEvent<HTMLInputElement>) => {
     if (e.key === 'Enter' || e.key === ',') {
@@ -98,12 +135,19 @@ export function PostForm({ post }: PostFormProps) {
   async function onSubmit(data: PostFormValues) {
     setIsSubmitting(true);
     const formData = new FormData();
-    Object.entries(data).forEach(([key, value]) => {
-      // Zod transforms empty optional strings to "", so we check for that
+    
+    // Use Object.entries on a cleaned data object
+    const { imageFile, ...restOfData } = data;
+    Object.entries(restOfData).forEach(([key, value]) => {
       if (value !== undefined && value !== null && value !== '') {
         formData.append(key, value as string);
       }
     });
+
+    if (imageFile) {
+        formData.append('imageFile', imageFile);
+    }
+    
     formData.append('tags', tags.join(','));
 
     try {
@@ -151,19 +195,34 @@ export function PostForm({ post }: PostFormProps) {
       <CardContent>
         <Form {...form}>
           <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-8">
-            <FormField
-              control={form.control}
-              name="title"
-              render={({ field }) => (
-                <FormItem>
-                  <FormLabel>Title</FormLabel>
-                  <FormControl>
-                    <Input placeholder="Enter post title" {...field} />
-                  </FormControl>
-                  <FormMessage />
-                </FormItem>
-              )}
-            />
+             <div className="grid grid-cols-1 md:grid-cols-2 gap-8">
+                 <FormField
+                  control={form.control}
+                  name="title"
+                  render={({ field }) => (
+                    <FormItem>
+                      <FormLabel>Title</FormLabel>
+                      <FormControl>
+                        <Input placeholder="Enter post title" {...field} />
+                      </FormControl>
+                      <FormMessage />
+                    </FormItem>
+                  )}
+                />
+                 <FormField
+                  control={form.control}
+                  name="authorName"
+                  render={({ field }) => (
+                    <FormItem>
+                      <FormLabel>Author Name</FormLabel>
+                      <FormControl>
+                        <Input placeholder="Enter author's name" {...field} />
+                      </FormControl>
+                      <FormMessage />
+                    </FormItem>
+                  )}
+                />
+            </div>
             <FormField
               control={form.control}
               name="content"
@@ -215,45 +274,78 @@ export function PostForm({ post }: PostFormProps) {
                     </FormControl>
                 </div>
             </FormItem>
-            <div className="grid grid-cols-1 md:grid-cols-2 gap-8">
-                <FormField
-                  control={form.control}
-                  name="category"
-                  render={({ field }) => (
-                    <FormItem>
-                      <FormLabel>Category</FormLabel>
-                      <Select onValueChange={field.onChange} defaultValue={field.value}>
-                        <FormControl>
-                          <SelectTrigger>
-                            <SelectValue placeholder="Select a category" />
-                          </SelectTrigger>
-                        </FormControl>
-                        <SelectContent>
-                          {CATEGORIES.map(cat => (
-                            <SelectItem key={cat.name} value={cat.name}>
-                              {cat.name}
-                            </SelectItem>
-                          ))}
-                        </SelectContent>
-                      </Select>
-                      <FormMessage />
-                    </FormItem>
-                  )}
-                />
-                <FormField
-                  control={form.control}
-                  name="imageUrl"
-                  render={({ field }) => (
-                    <FormItem>
-                      <FormLabel>Header Image URL</FormLabel>
-                      <FormControl>
-                        <Input placeholder="https://example.com/image.png" {...field} />
-                      </FormControl>
-                      <FormMessage />
-                    </FormItem>
-                  )}
-                />
-            </div>
+            
+            <FormField
+              control={form.control}
+              name="category"
+              render={({ field }) => (
+                <FormItem>
+                  <FormLabel>Category</FormLabel>
+                  <Select onValueChange={field.onChange} defaultValue={field.value}>
+                    <FormControl>
+                      <SelectTrigger>
+                        <SelectValue placeholder="Select a category" />
+                      </SelectTrigger>
+                    </FormControl>
+                    <SelectContent>
+                      {CATEGORIES.map(cat => (
+                        <SelectItem key={cat.name} value={cat.name}>
+                          {cat.name}
+                        </SelectItem>
+                      ))}
+                    </SelectContent>
+                  </Select>
+                  <FormMessage />
+                </FormItem>
+              )}
+            />
+            
+            <FormItem>
+                <FormLabel>Header Image</FormLabel>
+                <div className="grid gap-4">
+                    <div className="flex items-center gap-4">
+                        <Input 
+                            id="imageUrl" 
+                            placeholder="https://example.com/image.png" 
+                            value={form.watch('imageUrl')}
+                            onChange={handleUrlChange}
+                        />
+                        <span className="text-muted-foreground">OR</span>
+                         <FormField
+                          control={form.control}
+                          name="imageFile"
+                          render={() => (
+                             <FormItem>
+                                <FormControl>
+                                    <Button asChild variant="outline">
+                                        <label htmlFor="imageFile" className="cursor-pointer">
+                                            <Upload className="mr-2 h-4 w-4" />
+                                            Upload File
+                                            <input
+                                                id="imageFile"
+                                                type="file"
+                                                accept="image/*"
+                                                className="sr-only"
+                                                onChange={handleFileChange}
+                                            />
+                                        </label>
+                                    </Button>
+                                </FormControl>
+                             </FormItem>
+                           )}
+                         />
+                    </div>
+                     <FormMessage>{form.formState.errors.imageUrl?.message}</FormMessage>
+                </div>
+                 {preview && (
+                    <div className="mt-4 relative w-full h-64 rounded-md border overflow-hidden">
+                        <img src={preview} alt="Image Preview" className="w-full h-full object-cover" />
+                    </div>
+                )}
+                 <FormDescription>
+                    Provide a URL or upload an image for the post header.
+                </FormDescription>
+            </FormItem>
 
             <div className="flex justify-end gap-2">
                 <Button type="button" variant="outline" onClick={() => router.push('/admin/posts')}>
@@ -270,3 +362,5 @@ export function PostForm({ post }: PostFormProps) {
     </Card>
   );
 }
+
+    

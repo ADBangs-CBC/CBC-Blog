@@ -1,10 +1,12 @@
+
 'use server';
 
 import { z } from 'zod';
 import { revalidatePath } from 'next/cache';
 import { collection, addDoc, doc, updateDoc, deleteDoc, runTransaction, getDoc, arrayUnion, setDoc, DocumentReference, writeBatch } from 'firebase/firestore';
-import { db } from './firebase';
-import type { Comment } from './types';
+import { ref, uploadBytes, getDownloadURL } from 'firebase/storage';
+import { db, storage } from './firebase';
+import type { Comment, Post } from './types';
 
 // Simulate AI processing time
 const sleep = (ms: number) => new Promise(resolve => setTimeout(resolve, ms));
@@ -40,10 +42,22 @@ const postSchema = z.object({
     title: z.string().min(1, "Title is required"),
     content: z.string().min(1, "Content is required"),
     category: z.string().min(1, "Category is required"),
-    tags: z.string().optional(), // Comma separated, now optional
+    authorName: z.string().min(1, "Author name is required"),
+    tags: z.string().optional(),
     imageUrl: z.string().url().optional().or(z.literal('')),
+    imageFile: z.instanceof(File).optional(),
+}).refine(data => data.imageUrl || data.imageFile, {
+    message: "Either imageUrl or imageFile must be provided.",
+    path: ["imageUrl"],
 });
 
+
+async function handleImageUpload(imageFile: File): Promise<string> {
+    const storageRef = ref(storage, `posts_images/${Date.now()}_${imageFile.name}`);
+    await uploadBytes(storageRef, imageFile);
+    const downloadURL = await getDownloadURL(storageRef);
+    return downloadURL;
+}
 
 export async function createPost(formData: FormData) {
     const rawFormData = Object.fromEntries(formData.entries());
@@ -57,13 +71,20 @@ export async function createPost(formData: FormData) {
     }
 
     try {
-        const { tags, ...postData } = validatedFields.data;
-        const newPostData: any = {
+        const { tags, authorName, imageFile, ...postData } = validatedFields.data;
+
+        let imageUrl = postData.imageUrl;
+        if (imageFile) {
+            imageUrl = await handleImageUpload(imageFile);
+        }
+
+        const newPostData: Omit<Post, 'id'> = {
             ...postData,
+            imageUrl: imageUrl || '',
             tags: tags ? tags.split(',').map(t => t.trim()).filter(Boolean) : [],
             author: {
-                name: 'Admin User',
-                avatarUrl: 'https://placehold.co/100x100/E9EEF2/333?text=AU'
+                name: authorName,
+                avatarUrl: `https://placehold.co/100x100/E9EEF2/333?text=${authorName.substring(0,2).toUpperCase()}`
             },
             createdAt: new Date().toISOString(),
             reactions: {},
@@ -71,7 +92,7 @@ export async function createPost(formData: FormData) {
         };
         
         if (!newPostData.imageUrl) {
-            delete newPostData.imageUrl;
+           delete (newPostData as Partial<typeof newPostData>).imageUrl;
         }
 
         const postsCollection = collection(db, 'posts');
@@ -100,15 +121,27 @@ export async function updatePost(id: string, formData: FormData) {
     
     try {
         const postRef = doc(db, 'posts', id);
-        const { tags, ...postData } = validatedFields.data;
+        const { tags, authorName, imageFile, ...postData } = validatedFields.data;
         
-        const dataToUpdate: Record<string, any> = { ...postData };
+        const dataToUpdate: Partial<Post> = { 
+            ...postData,
+            author: {
+                name: authorName,
+                avatarUrl: `https://placehold.co/100x100/E9EEF2/333?text=${authorName.substring(0,2).toUpperCase()}`
+            }
+        };
+
+        if (imageFile) {
+            dataToUpdate.imageUrl = await handleImageUpload(imageFile);
+        } else if (postData.imageUrl) {
+            dataToUpdate.imageUrl = postData.imageUrl;
+        }
+
         if (tags !== undefined) {
           dataToUpdate.tags = tags ? tags.split(',').map(t => t.trim()).filter(Boolean) : [];
         }
 
-
-        await updateDoc(postRef, dataToUpdate);
+        await updateDoc(postRef, dataToUpdate as any);
     } catch (error) {
         console.error("Error updating post:", error);
         return { success: false, error: "Failed to update post." };
@@ -324,3 +357,5 @@ export async function deleteComment(formData: FormData) {
     revalidatePath(`/posts/${postId}`);
     return { success: true };
 }
+
+    
