@@ -1,20 +1,58 @@
+import { collection, getDocs, query } from 'firebase/firestore';
+import { db } from '@/lib/firebase';
+import type { Post, Comment } from '@/lib/types';
+import { CommentsTable } from '@/components/admin/comments-table';
 
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+async function getAllComments() {
+  const postsCollection = collection(db, 'posts');
+  const postSnapshot = await getDocs(postsCollection);
+  const posts = postSnapshot.docs.map(doc => ({ id: doc.id, ...doc.data() } as Post));
 
-export default function AdminCommentsPage() {
+  const allComments: (Comment & { postId: string; postTitle: string; parentId?: string })[] = [];
+
+  for (const post of posts) {
+    const commentsCollection = collection(db, `posts/${post.id}/comments`);
+    const commentSnapshot = await getDocs(query(commentsCollection));
+    
+    for (const commentDoc of commentSnapshot.docs) {
+        const comment = { id: commentDoc.id, ...commentDoc.data() } as Comment;
+        
+        allComments.push({
+            ...comment,
+            postId: post.id,
+            postTitle: post.title,
+        });
+
+        if (comment.replies && comment.replies.length > 0) {
+            for (const reply of comment.replies) {
+                allComments.push({
+                    ...reply,
+                    postId: post.id,
+                    postTitle: post.title,
+                    parentId: comment.id,
+                });
+            }
+        }
+    }
+  }
+
+  // Sort comments by date, newest first
+  allComments.sort((a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime());
+
+  return allComments;
+}
+
+
+export default async function AdminCommentsPage() {
+    const comments = await getAllComments();
+    
     return (
-        <Card>
-            <CardHeader>
-                <CardTitle>Comments Management</CardTitle>
-                <CardDescription>
-                    This feature is coming soon. Here you will be able to manage all comments on your blog posts.
-                </CardDescription>
-            </CardHeader>
-            <CardContent>
-                <div className="text-center py-16">
-                    <p className="text-muted-foreground">Stay tuned for updates!</p>
-                </div>
-            </CardContent>
-        </Card>
+        <div className="space-y-4">
+            <div>
+                <h2 className="text-2xl font-bold tracking-tight">Comment Management</h2>
+                <p className="text-muted-foreground">Approve, edit, or delete comments from across your blog.</p>
+            </div>
+            <CommentsTable comments={comments} />
+        </div>
     );
 }

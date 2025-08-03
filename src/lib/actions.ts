@@ -2,7 +2,7 @@
 
 import { z } from 'zod';
 import { revalidatePath } from 'next/cache';
-import { collection, addDoc, doc, updateDoc, deleteDoc, runTransaction, getDoc, arrayUnion, setDoc, DocumentReference } from 'firebase/firestore';
+import { collection, addDoc, doc, updateDoc, deleteDoc, runTransaction, getDoc, arrayUnion, setDoc, DocumentReference, writeBatch } from 'firebase/firestore';
 import { db } from './firebase';
 import type { Comment } from './types';
 
@@ -207,9 +207,6 @@ export async function addComment(prevState: any, formData: FormData) {
 const reactionSchema = z.object({
     emoji: z.string(),
     docPath: z.string(),
-    isReply: z.string(),
-    replyId: z.string().optional(),
-    commentId: z.string().optional(),
 });
 
 
@@ -221,58 +218,26 @@ export async function toggleReaction(formData: FormData) {
         return { success: false, error: "Invalid reaction data." };
     }
     
-    const { emoji, docPath, isReply, replyId, commentId } = validatedFields.data;
+    const { emoji, docPath } = validatedFields.data;
     
     try {
-        if (isReply === 'true' && replyId && commentId) {
-            const parentCommentRef = doc(db, `posts/${docPath.split('/')[1]}/comments/${commentId}`);
+        const docRef = doc(db, docPath);
+        await runTransaction(db, async (transaction) => {
+            const docSnapshot = await transaction.get(docRef);
+            if (!docSnapshot.exists()) {
+                throw "Document does not exist!";
+            }
 
-            await runTransaction(db, async (transaction) => {
-                 const parentCommentDoc = await transaction.get(parentCommentRef);
-                 if (!parentCommentDoc.exists()) {
-                     throw new Error("Parent comment does not exist!");
-                 }
-                 const parentCommentData = parentCommentDoc.data();
-                 const replies = parentCommentData.replies || [];
-                 let replyFound = false;
+            const currentReactions = docSnapshot.data().reactions || {};
+            const currentCount = currentReactions[emoji] || 0;
+            
+            const newCount = currentCount + 1;
 
-                 const updatedReplies = replies.map((reply: Comment) => {
-                     if (reply.id === replyId) {
-                         replyFound = true;
-                         const currentReactions = reply.reactions || {};
-                         const currentCount = currentReactions[emoji] || 0;
-                         currentReactions[emoji] = currentCount + 1;
-                         reply.reactions = currentReactions;
-                     }
-                     return reply;
-                 });
-                
-                 if (!replyFound) {
-                    // This case should ideally not happen if UI is correct
-                    console.error(`Reply with id ${replyId} not found in comment ${commentId}`);
-                    return;
-                 }
-
-                 transaction.update(parentCommentRef, { replies: updatedReplies });
+            transaction.update(docRef, {
+                [`reactions.${emoji}`]: newCount,
             });
-        } else {
-            const docRef = doc(db, docPath);
-            await runTransaction(db, async (transaction) => {
-                const docSnapshot = await transaction.get(docRef);
-                if (!docSnapshot.exists()) {
-                    throw "Document does not exist!";
-                }
+        });
 
-                const currentReactions = docSnapshot.data().reactions || {};
-                const currentCount = currentReactions[emoji] || 0;
-                
-                const newCount = currentCount + 1;
-
-                transaction.update(docRef, {
-                    [`reactions.${emoji}`]: newCount,
-                });
-            });
-        }
     } catch(e) {
         console.error("Failed to update reaction", e);
         return { success: false, error: "Failed to update reaction" };
@@ -283,5 +248,79 @@ export async function toggleReaction(formData: FormData) {
       revalidatePath(`/posts/${pathParts[1]}`);
     }
     
+    return { success: true };
+}
+
+
+const deleteCommentSchema = z.object({
+  commentId: z.string(),
+  postId: z.string(),
+  parentId: z.string().optional(),
+});
+
+export async function deleteComment(formData: FormData) {
+    const validatedFields = deleteCommentSchema.safeParse({
+        commentId: formData.get('commentId'),
+        postId: formData.get('postId'),
+        parentId: formData.get('parentId') || undefined,
+    });
+
+    if (!validatedFields.success) {
+        return { success: false, error: "Invalid comment data." };
+    }
+
+    const { commentId, postId, parentId } = validatedFields.data;
+    const postRef = doc(db, 'posts', postId);
+    let deletedCount = 1; // Start with 1 for the comment itself
+
+    try {
+        if (parentId) {
+            // It's a reply, so we need to update the parent comment's `replies` array.
+            const parentCommentRef = doc(db, 'posts', postId, 'comments', parentId);
+            await runTransaction(db, async (transaction) => {
+                const parentDoc = await transaction.get(parentCommentRef);
+                if (!parentDoc.exists()) {
+                    throw "Parent comment not found";
+                }
+                const parentData = parentDoc.data();
+                const initialReplies = parentData.replies || [];
+                const replyToDelete = initialReplies.find((r: Comment) => r.id === commentId);
+                
+                if (replyToDelete) {
+                    deletedCount += (replyToDelete.replies || []).length; // This logic is flawed if we have nested replies, but currently we dont.
+                }
+
+                const updatedReplies = initialReplies.filter((reply: Comment) => reply.id !== commentId);
+                transaction.update(parentCommentRef, { replies: updatedReplies });
+            });
+        } else {
+            // It's a top-level comment. We can delete the document.
+            const commentRef = doc(db, 'posts', postId, 'comments', commentId);
+            const commentSnap = await getDoc(commentRef);
+            if(commentSnap.exists()) {
+                const commentData = commentSnap.data();
+                deletedCount += (commentData.replies || []).length;
+            }
+            await deleteDoc(commentRef);
+        }
+
+        // Update comment count on the post
+        await runTransaction(db, async (transaction) => {
+            const postDoc = await transaction.get(postRef);
+            if (!postDoc.exists()) {
+                throw "Post does not exist!";
+            }
+            const currentCount = postDoc.data().commentsCount || 0;
+            const newCommentsCount = Math.max(0, currentCount - deletedCount);
+            transaction.update(postRef, { commentsCount: newCommentsCount });
+        });
+
+    } catch (error) {
+        console.error("Error deleting comment:", error);
+        return { success: false, error: "Failed to delete comment." };
+    }
+
+    revalidatePath(`/admin/comments`);
+    revalidatePath(`/posts/${postId}`);
     return { success: true };
 }

@@ -14,9 +14,6 @@ import {
 interface ReactionBarProps {
   reactions: Record<string, number>;
   docPath: string; // e.g. "posts/postId" or "posts/postId/comments/commentId"
-  isReply?: boolean;
-  replyId?: string;
-  commentId?: string;
 }
 
 const EMOJI_MAP: Record<string, string> = {
@@ -27,7 +24,7 @@ const EMOJI_MAP: Record<string, string> = {
   '🚀': 'Rocket',
 };
 
-export function ReactionBar({ reactions, docPath, isReply = false, replyId, commentId }: ReactionBarProps) {
+export function ReactionBar({ reactions, docPath }: ReactionBarProps) {
   const [isPending, startTransition] = useTransition();
 
   const handleReaction = (emoji: string) => {
@@ -35,11 +32,6 @@ export function ReactionBar({ reactions, docPath, isReply = false, replyId, comm
       const formData = new FormData();
       formData.append('emoji', emoji);
       formData.append('docPath', docPath);
-      formData.append('isReply', String(isReply));
-      if (isReply && replyId && commentId) {
-        formData.append('replyId', replyId);
-        formData.append('commentId', commentId);
-      }
       await toggleReaction(formData);
     });
   };

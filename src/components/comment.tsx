@@ -18,7 +18,11 @@ interface CommentProps {
 export function Comment({ comment, postId, isReply = false, parentCommentId }: CommentProps) {
   const [isReplying, setIsReplying] = useState(false);
   
-  const commentPath = parentCommentId 
+  const commentPath = isReply && parentCommentId
+    ? `posts/${postId}/comments/${parentCommentId}` // For replies, reactions are on the parent
+    : `posts/${postId}/comments/${comment.id}`;
+  
+  const reactionPath = isReply && parentCommentId
     ? `posts/${postId}/comments/${parentCommentId}/replies/${comment.id}`
     : `posts/${postId}/comments/${comment.id}`;
   
@@ -41,10 +45,7 @@ export function Comment({ comment, postId, isReply = false, parentCommentId }: C
         <div className="flex items-center gap-2 mt-2 px-2">
           <ReactionBar 
             reactions={comment.reactions} 
-            docPath={commentPath}
-            isReply={isReply}
-            replyId={comment.id}
-            commentId={parentCommentId}
+            docPath={reactionPath}
            />
           <Button variant="ghost" size="sm" className="text-xs" onClick={() => setIsReplying(!isReplying)}>
             {isReplying ? 'Cancel' : 'Reply'}
@@ -53,7 +54,7 @@ export function Comment({ comment, postId, isReply = false, parentCommentId }: C
 
         {isReplying && (
           <div className="mt-4">
-            <CommentForm postId={postId} parentId={comment.id} onCommentAdded={() => setIsReplying(false)} />
+            <CommentForm postId={postId} parentId={parentCommentId || comment.id} onCommentAdded={() => setIsReplying(false)} />
           </div>
         )}
 
