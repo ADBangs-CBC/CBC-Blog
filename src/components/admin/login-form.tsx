@@ -19,8 +19,12 @@ import {
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Alert, AlertDescription } from '../ui/alert';
 
+import { fetchApi } from '@/lib/api';
+import { useAuth } from '@/lib/auth-context';
+import { useToast } from '@/hooks/use-toast';
+
 const loginSchema = z.object({
-  username: z.string().min(1, 'Username is required'),
+  email: z.string().email('Invalid email address').min(1, 'Email is required'),
   password: z.string().min(1, 'Password is required'),
 });
 
@@ -28,6 +32,8 @@ type LoginFormValues = z.infer<typeof loginSchema>;
 
 export function LoginForm() {
   const router = useRouter();
+  const { login } = useAuth();
+  const { toast } = useToast();
   const [isLoading, setIsLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [showPassword, setShowPassword] = useState(false);
@@ -35,25 +41,40 @@ export function LoginForm() {
   const form = useForm<LoginFormValues>({
     resolver: zodResolver(loginSchema),
     defaultValues: {
-      username: '',
+      email: '',
       password: '',
     },
   });
 
-  const onSubmit = (data: LoginFormValues) => {
+  const onSubmit = async (data: LoginFormValues) => {
     setIsLoading(true);
     setError(null);
 
-    // Simulate network request
-    setTimeout(() => {
-      if (data.username === 'Admin' && data.password === 'admin001@CBC.Sl') {
-        localStorage.setItem('authenticated', 'true');
-        router.push('/admin');
-      } else {
-        setError('Invalid username or password.');
-      }
+    try {
+      const response = await fetchApi('/auth/admin-login', {
+        method: 'POST',
+        body: JSON.stringify(data),
+      });
+
+      login(response.token, response.user);
+      
+      toast({
+        title: "Admin Authenticated",
+        description: "Welcome to the control center.",
+      });
+
+      router.push('/admin');
+    } catch (err: any) {
+      const message = err.message || 'Invalid admin credentials';
+      setError(message);
+      toast({
+        variant: "destructive",
+        title: "Authentication Failed",
+        description: message,
+      });
+    } finally {
       setIsLoading(false);
-    }, 1000);
+    }
   };
 
   return (
@@ -78,12 +99,12 @@ export function LoginForm() {
             )}
             <FormField
               control={form.control}
-              name="username"
+              name="email"
               render={({ field }) => (
                 <FormItem>
-                  <FormLabel>Username</FormLabel>
+                  <FormLabel>Admin Email</FormLabel>
                   <FormControl>
-                    <Input placeholder="admin" {...field} />
+                    <Input placeholder="admin@cbc.com" {...field} />
                   </FormControl>
                   <FormMessage />
                 </FormItem>
@@ -118,6 +139,11 @@ export function LoginForm() {
             </Button>
           </form>
         </Form>
+        <div className="mt-6 p-4 bg-muted/50 rounded-lg text-xs space-y-1">
+            <p className="font-semibold">Staff Credentials:</p>
+            <p>Admin: admin-portal@cbc.com / admin123</p>
+            <p>Moderator: mod001@cbc.com / mod001</p>
+        </div>
       </CardContent>
     </Card>
   );

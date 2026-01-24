@@ -41,6 +41,9 @@ interface PostsTableProps {
 export function PostsTable({ posts }: PostsTableProps) {
     const { toast } = useToast();
 
+    // Ensure posts is always an array
+    const postsArray = Array.isArray(posts) ? posts : [];
+
     const handleDelete = async (id: string) => {
         const result = await deletePost(id);
         if (result.success) {
@@ -79,7 +82,14 @@ export function PostsTable({ posts }: PostsTableProps) {
             </TableRow>
           </TableHeader>
           <TableBody>
-            {posts.map((post) => (
+            {postsArray.length === 0 ? (
+              <TableRow>
+                <TableCell colSpan={5} className="text-center py-8 text-muted-foreground">
+                  No posts found. Create your first post to get started.
+                </TableCell>
+              </TableRow>
+            ) : (
+              postsArray.map((post) => (
               <TableRow key={post.id}>
                 <TableCell className="font-medium">{post.title}</TableCell>
                 <TableCell>
@@ -126,7 +136,8 @@ export function PostsTable({ posts }: PostsTableProps) {
                   </AlertDialog>
                 </TableCell>
               </TableRow>
-            ))}
+            ))
+            )}
           </TableBody>
         </Table>
       </div>

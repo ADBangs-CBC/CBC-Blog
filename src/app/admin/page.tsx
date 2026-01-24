@@ -1,61 +1,47 @@
+'use client';
 
-import { collection, getDocs, getCountFromServer, sum } from 'firebase/firestore';
+import { Newspaper, MessageSquare, ThumbsUp, Loader2 } from 'lucide-react';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
-import { Newspaper, MessageSquare, ThumbsUp } from 'lucide-react';
-import { db } from '@/lib/firebase';
-import type { Post } from '@/lib/types';
+import { fetchApi } from '@/lib/api';
+import { useState, useEffect } from 'react';
 
-async function getDashboardStats() {
-    try {
-        const postsCollection = collection(db, 'posts');
+export default function AdminDashboardPage() {
+    const [stats, setStats] = useState({
+        totalPosts: 0,
+        totalComments: 0,
+        totalReactions: '0'
+    });
+    const [loading, setLoading] = useState(true);
+    const [error, setError] = useState<string | null>(null);
 
-        // Get total posts count
-        const postsSnapshot = await getCountFromServer(postsCollection);
-        const totalPosts = postsSnapshot.data().count;
-
-        // Get total comments and reactions
-        const allPostsSnapshot = await getDocs(postsCollection);
-        let totalComments = 0;
-        let totalReactions = 0;
-
-        allPostsSnapshot.forEach(doc => {
-            const post = doc.data() as Post;
-            totalComments += post.commentsCount || 0;
-            if (post.reactions) {
-                totalReactions += Object.values(post.reactions).reduce((acc, count) => acc + count, 0);
+    useEffect(() => {
+        async function getDashboardStats() {
+            try {
+                const data = await fetchApi('/posts/stats');
+                setStats(data);
+            } catch (err: any) {
+                console.error("Error fetching dashboard stats: ", err);
+                setError("Could not fetch dashboard statistics.");
+            } finally {
+                setLoading(false);
             }
-        });
-
-        // Format total reactions for display
-        const formattedReactions = totalReactions > 1000 
-            ? `${(totalReactions / 1000).toFixed(1)}k` 
-            : totalReactions.toString();
-        
-        return {
-            totalPosts,
-            totalComments,
-            totalReactions: formattedReactions,
-        };
-    } catch (error) {
-        console.error("Error fetching dashboard stats: ", error);
-        return {
-            totalPosts: 0,
-            totalComments: 0,
-            totalReactions: '0',
-            error: "Could not fetch stats."
-        };
-    }
-}
-
-
-export default async function AdminDashboardPage() {
-    const { totalPosts, totalComments, totalReactions, error } = await getDashboardStats();
+        }
+        getDashboardStats();
+    }, []);
     
-    const stats = [
-        { title: 'Total Posts', value: totalPosts, icon: Newspaper },
-        { title: 'Total Comments', value: totalComments, icon: MessageSquare },
-        { title: 'Total Reactions', value: totalReactions, icon: ThumbsUp },
+    const statsConfig = [
+        { title: 'Total Posts', value: stats.totalPosts, icon: Newspaper },
+        { title: 'Total Comments', value: stats.totalComments, icon: MessageSquare },
+        { title: 'Total Reactions', value: stats.totalReactions, icon: ThumbsUp },
     ];
+
+    if (loading) {
+        return (
+            <div className="flex h-[400px] items-center justify-center">
+                <Loader2 className="h-8 w-8 animate-spin text-primary" />
+            </div>
+        );
+    }
 
   return (
     <div className="space-y-8">
@@ -64,10 +50,10 @@ export default async function AdminDashboardPage() {
         <p className="text-muted-foreground">Here's a snapshot of your blog's performance.</p>
       </div>
 
-       {error && <p className="text-destructive">{error}</p>}
+       {error && <p className="text-destructive bg-destructive/10 p-3 rounded-lg border border-destructive/20">{error}</p>}
 
       <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-3">
-        {stats.map((stat) => (
+        {statsConfig.map((stat) => (
             <Card key={stat.title}>
                 <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
                     <CardTitle className="text-sm font-medium">{stat.title}</CardTitle>
@@ -82,3 +68,4 @@ export default async function AdminDashboardPage() {
     </div>
   );
 }
+

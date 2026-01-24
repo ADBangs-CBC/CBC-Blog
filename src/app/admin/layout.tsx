@@ -3,7 +3,7 @@
 
 import Link from 'next/link';
 import { usePathname, useRouter } from 'next/navigation';
-import { Home, Newspaper, Shield, MessageSquare, LineChart, LogOut } from 'lucide-react';
+import { Home, Newspaper, Shield, MessageSquare, LineChart, LogOut, Users, Loader2 } from 'lucide-react';
 import { useEffect, useState } from 'react';
 
 import {
@@ -20,28 +20,25 @@ import {
 } from '@/components/ui/sidebar';
 import { Button } from '@/components/ui/button';
 
+import { useAuth } from '@/lib/auth-context';
+import { AdminNavbar } from '@/components/admin/admin-navbar';
+
 export default function AdminLayout({ children }: { children: React.ReactNode }) {
   const pathname = usePathname();
   const router = useRouter();
-  const [isAuthenticated, setIsAuthenticated] = useState(false);
-  const [isCheckingAuth, setIsCheckingAuth] = useState(true);
+  const { user, isLoading, logout, hasRole } = useAuth();
+  const [sidebarOpen, setSidebarOpen] = useState(false);
 
   useEffect(() => {
-    // This check should only run in the browser
-    if (typeof window !== 'undefined') {
-      const authStatus = localStorage.getItem('authenticated');
-      if (authStatus !== 'true' && pathname !== '/admin/login') {
+    if (!isLoading && pathname !== '/admin/login') {
+      if (!user || !hasRole(['admin', 'editor', 'moderator'])) {
         router.push('/admin/login');
-      } else {
-        setIsAuthenticated(authStatus === 'true');
       }
-      setIsCheckingAuth(false);
     }
-  }, [pathname, router]);
+  }, [user, isLoading, pathname, router, hasRole]);
 
   const handleLogout = () => {
-    localStorage.removeItem('authenticated');
-    setIsAuthenticated(false);
+    logout();
     router.push('/admin/login');
   };
 
@@ -49,6 +46,7 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
     { href: '/admin', label: 'Dashboard', icon: Home },
     { href: '/admin/posts', label: 'Posts', icon: Newspaper },
     { href: '/admin/comments', label: 'Comments', icon: MessageSquare },
+    { href: '/admin/team', label: 'Team', icon: Users },
     { href: '/admin/analytics', label: 'Analytics', icon: LineChart },
   ];
 
@@ -60,63 +58,90 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
   }
 
   // While checking auth, show a loading state or nothing
-  if (isCheckingAuth) {
-    return null; // Or a loading spinner
+  if (isLoading) {
+    return (
+        <div className="flex h-screen w-full items-center justify-center">
+            <Loader2 className="h-8 w-8 animate-spin text-primary" />
+        </div>
+    );
   }
 
   // If not authenticated and not on the login page, the useEffect will redirect.
   // We can return null here to avoid a flash of unauthenticated content.
-  if (!isAuthenticated) {
+  if (!user && pathname !== '/admin/login') {
     return null;
+  }
+  
+  // Also check role for non-login pages
+  if (pathname !== '/admin/login' && !hasRole(['admin', 'editor', 'moderator'])) {
+      return null;
   }
   
   return (
     <SidebarProvider>
-      <Sidebar>
-        <SidebarHeader>
-            <div className="flex items-center gap-2">
-                <Shield className="h-8 w-8 text-primary" />
-                <h1 className="text-xl font-headline font-bold">CyberPulse</h1>
+      <div className="flex h-screen overflow-hidden">
+        {/* Mobile sidebar overlay */}
+        {sidebarOpen && (
+          <div 
+            className="fixed inset-0 z-40 bg-black/50 md:hidden"
+            onClick={() => setSidebarOpen(false)}
+          />
+        )}
+        
+        {/* Sidebar */}
+        <div className={`md:flex md:flex-shrink-0 ${sidebarOpen ? 'flex fixed inset-y-0 left-0 z-50 w-64' : 'hidden md:relative'}`}>
+          <Sidebar className="block">
+            <SidebarHeader>
+              <div className="flex items-center gap-2">
+                <div className="h-8 w-8 rounded-lg bg-gradient-to-br from-primary to-purple-600 flex items-center justify-center">
+                  <Shield className="h-4 w-4 text-white" />
+                </div>
+                <h1 className="text-xl font-headline font-bold">CyberBiz Admin</h1>
+              </div>
+            </SidebarHeader>
+            <SidebarContent>
+              <SidebarMenu>
+                {menuItems.map((item) => (
+                  <SidebarMenuItem key={item.href}>
+                    <SidebarMenuButton
+                      asChild
+                      isActive={pathname === item.href || (item.href !== '/admin' && pathname.startsWith(item.href))}
+                      onClick={() => setSidebarOpen(false)}
+                    >
+                      <Link href={item.href}>
+                        <item.icon />
+                        <span>{item.label}</span>
+                      </Link>
+                    </SidebarMenuButton>
+                  </SidebarMenuItem>
+                ))}
+              </SidebarMenu>
+            </SidebarContent>
+            <SidebarFooter>
+              <Button variant="ghost" asChild className="w-full justify-start">
+                <Link href="/" onClick={() => setSidebarOpen(false)}>
+                  <Home className="mr-2 h-4 w-4" />
+                  Back to Blog
+                </Link>
+              </Button>
+              <Button variant="ghost" onClick={handleLogout} className="w-full justify-start">
+                <LogOut className="mr-2 h-4 w-4" />
+                Logout
+              </Button>
+            </SidebarFooter>
+          </Sidebar>
+        </div>
+
+        {/* Main content */}
+        <div className="flex flex-1 flex-col overflow-hidden">
+          <AdminNavbar onSidebarToggle={() => setSidebarOpen(!sidebarOpen)} />
+          <main className="flex-1 overflow-y-auto bg-muted/30">
+            <div className="p-4 sm:p-6 lg:p-8">
+              {children}
             </div>
-        </SidebarHeader>
-        <SidebarContent>
-          <SidebarMenu>
-            {menuItems.map((item) => (
-              <SidebarMenuItem key={item.href}>
-                <SidebarMenuButton
-                  asChild
-                  isActive={pathname === item.href || (item.href !== '/admin' && pathname.startsWith(item.href))}
-                >
-                  <Link href={item.href}>
-                    <item.icon />
-                    <span>{item.label}</span>
-                  </Link>
-                </SidebarMenuButton>
-              </SidebarMenuItem>
-            ))}
-          </SidebarMenu>
-        </SidebarContent>
-        <SidebarFooter>
-            <Button variant="ghost" asChild>
-                <Link href="/">Back to Blog</Link>
-            </Button>
-            <Button variant="ghost" onClick={handleLogout}>
-                <LogOut />
-                <span>Logout</span>
-            </Button>
-        </SidebarFooter>
-      </Sidebar>
-      <SidebarInset>
-        <header className="p-4 sm:p-6 lg:p-8 flex items-center justify-between border-b bg-background sticky top-0 z-10">
-            <SidebarTrigger className="md:hidden"/>
-            <h2 className="font-headline text-2xl font-bold">
-              {pageTitle}
-            </h2>
-             {/* Placeholder for any header actions */}
-            <div></div>
-        </header>
-        <main className="p-4 sm:p-6 lg:p-8">{children}</main>
-      </SidebarInset>
+          </main>
+        </div>
+      </div>
     </SidebarProvider>
   );
 }

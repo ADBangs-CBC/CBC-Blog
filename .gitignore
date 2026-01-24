@@ -43,3 +43,10 @@ next-env.d.ts
 # firebase
 firebase-debug.log
 firestore-debug.log
+
+# backend
+server/dist
+server/uploads/*
+!server/uploads/.gitkeep
+.env
+.env.local

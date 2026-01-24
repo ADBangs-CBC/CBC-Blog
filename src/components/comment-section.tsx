@@ -20,8 +20,8 @@ export function CommentSection({ comments, postId }: CommentSectionProps) {
             <CommentForm postId={postId} />
         </div>
         <div className="space-y-6">
-          {comments.map(comment => (
-            <Comment key={comment.id} comment={comment} postId={postId} />
+          {comments.map((comment, index) => (
+            <Comment key={comment.id || (comment as any)._id || index} comment={comment} postId={postId} />
           ))}
         </div>
       </div>

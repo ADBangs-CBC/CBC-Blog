@@ -60,8 +60,8 @@ export function Comment({ comment, postId, isReply = false, parentCommentId }: C
 
         {comment.replies && comment.replies.length > 0 && (
           <div className="mt-4 space-y-4 pl-8 border-l-2 ml-4">
-            {comment.replies.map(reply => (
-              <Comment key={reply.id} comment={reply} postId={postId} isReply={true} parentCommentId={comment.id} />
+            {comment.replies.map((reply, index) => (
+              <Comment key={reply.id || (reply as any)._id || index} comment={reply} postId={postId} isReply={true} parentCommentId={comment.id} />
             ))}
           </div>
         )}
